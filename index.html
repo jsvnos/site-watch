@@ -2,169 +2,303 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Site Watch</title>
-<meta name="description" content="Sentinel-2 satellite viewer for spotting construction change across the UAE, KSA and the wider MEA region, with month-vs-month swipe and time-lapse.">
-<meta name="theme-color" content="#0c2a2e">
+<meta name="description" content="Satellite change viewer for spotting construction across the UAE, KSA and the wider MEA region: Sentinel-2 every 5 days plus a high-resolution archive, with before/after swipe and time-lapse.">
+<meta name="theme-color" content="#0b6a73">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.2.1/ol.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Flex:opsz,wght@8..144,500;8..144,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
 <style>
-:root{--bg:#0c2a2e;--panel:#10353a;--line:#24555b;--ink:#f1ece0;--dim:#a9c2c0;--sand:#e9d6ad;--hot:#ff5a36;color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;margin:0;line-height:1.05}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+/* Material Design 3 tokens – teal scheme with a coral accent for the swipe handle */
+:root{
+ --pri:#0b6a73;--on-pri:#fff;--pri-c:#a6eef7;--on-pri-c:#002023;
+ --sec-c:#cde7ea;--on-sec-c:#051f22;--acc:#e8492b;
+ --sf:#f6fafa;--sf-c:#eaefef;--sf-ch:#e4e9e9;--sf-chh:#dee3e4;--on-sf:#171d1e;--on-sf-v:#3f484a;
+ --ol:#6f797a;--ol-v:#bec8ca;--scrim:rgba(0,0,0,.42);
+ --inv-sf:#2c3132;--inv-on:#ecf2f2;--inv-pri:#82d3dd;
+ --e1:0 1px 2px rgba(0,0,0,.3),0 1px 3px 1px rgba(0,0,0,.15);
+ --e2:0 1px 2px rgba(0,0,0,.3),0 2px 6px 2px rgba(0,0,0,.15);
+ --e3:0 4px 8px 3px rgba(0,0,0,.15),0 1px 3px rgba(0,0,0,.3);
+ color-scheme:light}
+@media (prefers-color-scheme:dark){:root{
+ --pri:#82d3dd;--on-pri:#00363c;--pri-c:#004f56;--on-pri-c:#a6eef7;
+ --sec-c:#324b4e;--on-sec-c:#cde7ea;--acc:#ff7a5c;
+ --sf:#0f1415;--sf-c:#1b2122;--sf-ch:#252b2c;--sf-chh:#303637;--on-sf:#dee3e4;--on-sf-v:#bec8ca;
+ --ol:#889294;--ol-v:#3f484a;--inv-sf:#dee3e4;--inv-on:#2c3132;--inv-pri:#0b6a73;color-scheme:dark}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:400 14px/20px Roboto,system-ui,sans-serif;color:var(--on-sf);background:#0a1a1c;overflow:hidden;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.ms{font-family:"Material Symbols Rounded";font-weight:normal;font-style:normal;font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-variation-settings:"FILL" 0;user-select:none;flex:none}
+.ms.f{font-variation-settings:"FILL" 1}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
-header h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
-header h1 b{color:var(--hot);font-weight:700}
-header .sub{color:var(--dim);font-size:12px;margin-left:auto;text-align:right}
+#map{position:fixed;inset:0;background:#0a1a1c}
+.ol-attribution{bottom:calc(4px + env(safe-area-inset-bottom))!important;right:4px!important;font-size:10px}
+.ol-attribution ul{font-size:10px}
+#prog{position:fixed;left:0;right:0;top:0;height:4px;z-index:50;overflow:hidden;display:none;background:var(--pri-c)}
+#prog::before{content:"";position:absolute;inset:0 auto 0 0;width:40%;background:var(--pri);animation:pr 1.2s ease-in-out infinite}
+@keyframes pr{0%{left:-40%}100%{left:100%}}
 </style>
-<header>
-  <h1>Site<b>Watch</b></h1>
-  <div class="sub">Sentinel-2 · 10 m<br>UAE · KSA · MEA</div>
-</header>
+<div id="map"></div>
+<div id="prog" role="progressbar" aria-label="Loading"></div>
 
 <style>
-#mapwrap{position:relative;flex:1 1 55%;min-height:260px;background:#071b1e}
-#map{position:absolute;inset:0}
-#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:3}
-#cross::before,#cross::after{content:"";position:absolute;background:var(--hot)}
-#cross::before{left:12px;top:0;width:2px;height:26px}
-#cross::after{top:12px;left:0;height:2px;width:26px}
-#divider{position:absolute;top:0;bottom:0;left:50%;width:44px;margin-left:-22px;z-index:4;display:none;touch-action:none;cursor:ew-resize}
-#divider::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #000}
-#divider span{position:absolute;top:50%;left:4px;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:700;font-size:14px;box-shadow:0 1px 6px rgba(0,0,0,.5)}
-.tag{position:absolute;top:10px;z-index:4;background:rgba(7,27,30,.85);padding:5px 9px;border-radius:6px;font-size:13px;font-weight:600;display:none;max-width:45%}
-#tagA{left:10px}#tagB{right:10px;text-align:right}
-#bigdate{position:absolute;left:10px;bottom:28px;z-index:4;font:700 30px/1 "Space Grotesk",sans-serif;color:#fff;text-shadow:0 2px 8px #000;display:none}
-#status{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;background:rgba(7,27,30,.92);padding:6px 12px;border-radius:20px;font-size:13px;display:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
-.ol-attribution{font-size:10px}
-.basemap{position:absolute;right:8px;bottom:30px;z-index:4;display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
-.basemap button{background:rgba(7,27,30,.88);border:0;padding:8px 10px;font-size:12px;min-height:36px}
-.basemap button[aria-pressed=true]{background:var(--sand);color:#111;font-weight:600}
+/* MD3 search bar */
+#top{position:fixed;left:0;right:0;top:0;z-index:20;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px}
+#top>*{pointer-events:auto}
+#sbar{width:100%;max-width:640px;height:56px;border-radius:28px;background:var(--sf-ch);box-shadow:var(--e2);display:flex;align-items:center;gap:4px;padding:0 4px 0 6px;position:relative}
+#sbar input{flex:1;border:0;outline:0;background:none;height:100%;font-size:16px;line-height:24px;padding:0 4px;color:var(--on-sf)}
+#sbar input::placeholder{color:var(--on-sf-v)}
+.ib{width:48px;height:48px;border-radius:24px;display:grid;place-items:center;color:var(--on-sf-v);flex:none}
+.ib:hover{background:color-mix(in srgb,var(--on-sf) 8%,transparent)}
+.ib:active{background:color-mix(in srgb,var(--on-sf) 12%,transparent)}
+#sug{position:absolute;left:0;right:0;top:60px;background:var(--sf-ch);border-radius:20px;box-shadow:var(--e3);padding:8px 0;display:none;max-height:min(60vh,440px);overflow-y:auto}
+#sug.on{display:block}
+#sug .h{font:500 12px/16px Roboto,sans-serif;color:var(--on-sf-v);padding:8px 20px 4px;letter-spacing:.4px}
+#sug button{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:10px 20px;min-height:56px}
+#sug button:hover,#sug button.k{background:color-mix(in srgb,var(--on-sf) 8%,transparent)}
+#sug button .ms{color:var(--on-sf-v)}
+#sug b{font-weight:400;font-size:16px;line-height:24px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sug small{display:block;color:var(--on-sf-v);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sug .empty{padding:14px 20px;color:var(--on-sf-v)}
+
+/* date chips under the search bar */
+#dates{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:640px}
+.dchip{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 10px;border-radius:20px;background:var(--sf-ch);box-shadow:var(--e2);color:var(--on-sf);font-weight:500;font-size:14px;max-width:100%}
+.dchip .k{font:700 11px/1 Roboto,sans-serif;letter-spacing:.6px;padding:4px 6px;border-radius:6px;background:var(--pri-c);color:var(--on-pri-c)}
+.dchip.b .k{background:var(--acc);color:#fff}
+.dchip .ms{font-size:20px;color:var(--on-sf-v)}
+.dchip span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bigdate{height:auto;padding:8px 18px;border-radius:24px;flex-direction:column;align-items:center;gap:0}
+#bigdate .t{font:700 24px/30px "Roboto Flex",Roboto,sans-serif}
+#bigdate small{color:var(--on-sf-v);font-size:12px;font-weight:400}
+#here{display:none;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border-radius:20px;background:var(--pri);color:var(--on-pri);box-shadow:var(--e2);font-weight:500}
+#here.on{display:flex}
 </style>
-<div id="mapwrap">
-  <div id="map"></div>
-  <div id="cross"></div>
-  <div id="divider"><span>⇔</span></div>
-  <div class="tag" id="tagA"></div><div class="tag" id="tagB"></div>
-  <div id="bigdate"></div>
-  <div id="status"></div>
-  <div class="basemap" role="group" aria-label="Reference map">
-    <button id="bmOsm" aria-pressed="true">Map</button>
-    <button id="bmEsri" aria-pressed="false">Hi-res ref</button>
+<div id="top">
+  <div id="sbar">
+    <button class="ib" id="sBack" aria-label="Search"><span class="ms">search</span></button>
+    <input id="q" type="search" placeholder="Search a place or paste lat, lon" autocomplete="off" enterkeyhint="search" aria-label="Search a place">
+    <button class="ib" id="sClear" aria-label="Clear" hidden><span class="ms">close</span></button>
+    <button class="ib" id="sLoc" aria-label="My location"><span class="ms">my_location</span></button>
+    <div id="sug" role="listbox"></div>
   </div>
+  <div id="dates"></div>
+  <button id="here"><span class="ms">travel_explore</span>Find images here</button>
 </div>
 
 <style>
-#panel{flex:0 1 45%;overflow-y:auto;background:var(--panel);border-top:3px solid var(--hot);padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.row>*{flex:1 1 140px}
-label.l{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
-select,input[type=text]{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
-.btn{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;font-weight:600}
-.btn.go{background:var(--hot);border-color:var(--hot);color:#fff}
-.btn:disabled{opacity:.45}
-h2{font-size:17px;margin:14px 0 8px;font-weight:700;color:var(--sand)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{min-height:40px;min-width:48px;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:6px 12px;font-size:14px}
-.chip[aria-pressed=true]{background:var(--sand);color:#111;border-color:var(--sand);font-weight:600}
-.quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
-.quick .chip{flex:none}
-.tabs{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 10px}
-.tabs button{flex:1;min-height:44px;border:0;background:var(--bg);font-weight:600}
-.tabs button[aria-selected=true]{background:var(--sand);color:#111}
-.res{display:grid;gap:6px}
-.res .it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
-.res .it b{font-family:"Space Grotesk",sans-serif;font-size:15px}
-.res .it small{color:var(--dim);display:block;font-size:12px}
-.res .it.none{opacity:.6}
-.res .it .alt{min-height:36px;padding:4px 10px;font-size:13px}
-.cl{display:inline-block;width:42px;height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden;vertical-align:middle;margin-left:6px}
-.cl i{position:absolute;inset:0 auto 0 0;background:var(--sand)}
-.note{font-size:12px;color:var(--dim);margin:8px 0 0}
-.note a{color:var(--sand)}
-input[type=range]{width:100%;accent-color:var(--hot);min-height:36px}
-#tlBar{display:flex;gap:4px;margin-top:8px}
-#tlBar i{flex:1;height:6px;border-radius:3px;background:var(--line)}
-#tlBar i.on{background:var(--hot)}
-#tlBar i.ok{background:var(--sand)}
+/* swipe handle with BEFORE / AFTER labels */
+#swipe{position:fixed;top:0;bottom:0;left:50%;width:0;z-index:10;display:none}
+#swipe .line{position:absolute;top:0;bottom:0;left:-1.5px;width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 0 8px rgba(0,0,0,.4)}
+#swipe .grab{position:absolute;top:0;bottom:0;left:-24px;width:48px;touch-action:none;cursor:ew-resize}
+#knob{position:absolute;left:-28px;top:50%;width:56px;height:56px;margin-top:-28px;border-radius:16px;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:var(--e3);touch-action:none;cursor:ew-resize}
+#knob .ms{font-size:30px}
+.slab{position:absolute;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:14px;background:rgba(18,24,25,.88);color:#fff;white-space:nowrap;box-shadow:var(--e2);pointer-events:none}
+.slab b{font:700 12px/1 Roboto,sans-serif;letter-spacing:.8px;display:block}
+.slab small{display:block;font-size:12px;line-height:16px;opacity:.85;margin-top:3px}
+.slab .ms{font-size:22px}
+#labL{right:40px}#labR{left:40px}
+#labR{text-align:left}#labL{text-align:right}
 </style>
-<section id="panel">
-  <div class="row">
-    <div>
-      <label class="l" for="place">Place</label>
-      <select id="place"></select>
-    </div>
-    <div>
-      <label class="l" for="coord">Or paste lat, lon (from Google Maps)</label>
-      <input type="text" id="coord" placeholder="25.1972, 55.2744" inputmode="decimal" autocomplete="off">
-    </div>
-  </div>
-  <p class="note" style="margin:-4px 0 6px">The red cross marks the point that gets searched. Pan the map to move it over your site.</p>
+<div id="swipe">
+  <div class="line"></div>
+  <div class="grab" id="grab"></div>
+  <div class="slab" id="labL"><span class="ms">arrow_back</span><span><b>BEFORE</b><small id="labLd"></small></span></div>
+  <div class="slab" id="labR"><span><b>AFTER</b><small id="labRd"></small></span><span class="ms">arrow_forward</span></div>
+  <div id="knob" role="slider" tabindex="0" aria-label="Before / after divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span class="ms">compare_arrows</span></div>
+</div>
 
-  <h2>Which months</h2>
-  <div class="quick" id="quick"></div>
-  <div class="row">
-    <div style="flex:0 1 120px">
-      <label class="l" for="year">Year</label>
-      <select id="year"></select>
-    </div>
-    <div>
-      <label class="l" for="cloud">Max cloud: <span id="cloudV">20</span>%</label>
-      <input type="range" id="cloud" min="0" max="60" step="5" value="20">
-    </div>
-  </div>
-  <div class="chips" id="months"></div>
-  <p class="note" id="selNote"></p>
-  <div class="row" style="margin-top:10px">
-    <button class="btn go" id="find">Find images</button>
-  </div>
+<style>
+/* right-side map controls */
+#zoom{position:fixed;right:12px;bottom:calc(178px + env(safe-area-inset-bottom));z-index:15;display:flex;flex-direction:column;gap:8px}
+.sfab{width:44px;height:44px;border-radius:12px;background:var(--sf-ch);color:var(--on-sf-v);box-shadow:var(--e2);display:grid;place-items:center}
+@media (max-height:520px){#zoom{display:none}}
+</style>
+<div id="zoom">
+  <button class="sfab" id="zIn" aria-label="Zoom in"><span class="ms">add</span></button>
+  <button class="sfab" id="zOut" aria-label="Zoom out"><span class="ms">remove</span></button>
+  <button class="sfab" id="layersBtn" aria-label="Reference map"><span class="ms">layers</span></button>
+</div>
 
-  <div id="out" hidden>
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tabCmp" aria-selected="true">Before / after</button>
-      <button role="tab" id="tabTl" aria-selected="false">Time-lapse</button>
+<style>
+/* bottom: player + bottom bar */
+#bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:0 12px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#player{display:none;width:100%;max-width:640px;background:var(--sf-ch);border-radius:28px;box-shadow:var(--e2);padding:8px 16px 8px 8px;align-items:center;gap:8px}
+#player.on{display:flex}
+#play{width:56px;height:56px;border-radius:16px;background:var(--pri-c);color:var(--on-pri-c);display:grid;place-items:center;flex:none}
+#play .ms{font-size:28px}
+#pmid{flex:1;display:flex;flex-direction:column;gap:2px}
+#ticks{display:flex;gap:3px;padding:0 10px}
+#ticks i{flex:1;height:4px;border-radius:2px;background:var(--ol-v)}
+#ticks i.on{background:var(--acc)}#ticks i.p{background:var(--pri)}
+#spd{height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--ol);font-weight:500;font-size:13px;color:var(--on-sf-v);flex:none}
+input[type=range]{width:100%;height:32px;accent-color:var(--pri);margin:0}
+#bar{display:flex;align-items:center;gap:12px;width:100%;max-width:640px;justify-content:space-between}
+.seg{display:flex;height:48px;border-radius:24px;background:var(--sf-ch);box-shadow:var(--e2);padding:4px;gap:0}
+.seg button{display:flex;align-items:center;gap:6px;padding:0 16px;border-radius:20px;font-weight:500;font-size:14px;color:var(--on-sf-v)}
+.seg button[aria-pressed=true]{background:var(--sec-c);color:var(--on-sec-c)}
+.seg button .ms{font-size:20px}
+.efab{display:flex;align-items:center;gap:10px;height:56px;padding:0 20px 0 16px;border-radius:16px;background:var(--pri);color:var(--on-pri);font-weight:500;font-size:14px;box-shadow:var(--e3)}
+@media (max-width:420px){.seg button{padding:0 12px}.seg button .lbl{display:none}.efab .lbl{display:none}.efab{padding:0 16px}}
+/* snackbar */
+#snack{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:60;background:var(--inv-sf);color:var(--inv-on);border-radius:6px;padding:12px 16px;box-shadow:var(--e3);max-width:min(560px,92vw);display:none;align-items:center;gap:12px}
+#snack.on{display:flex}
+#snack button{color:var(--inv-pri);font-weight:500;padding:6px 8px}
+</style>
+<div id="bottom">
+  <div id="player">
+    <button id="play" aria-label="Play time-lapse"><span class="ms f">play_arrow</span></button>
+    <div id="pmid"><input type="range" id="scrub" min="0" max="0" value="0" aria-label="Frame"><div id="ticks"></div></div>
+    <button id="spd" aria-label="Frame speed">1.2 s</button>
+  </div>
+  <div id="bar">
+    <div class="seg" role="group" aria-label="View mode">
+      <button id="mCmp" aria-pressed="true"><span class="ms">compare</span><span class="lbl">Before / after</span></button>
+      <button id="mTl" aria-pressed="false"><span class="ms">slow_motion_video</span><span class="lbl">Time-lapse</span></button>
     </div>
+    <button class="efab" id="openSheet"><span class="ms">tune</span><span class="lbl">Dates &amp; settings</span></button>
+  </div>
+</div>
+<div id="snack" role="status"><span id="snackT"></span><button id="snackA" hidden></button></div>
 
-    <div id="cmpBox">
-      <div class="row">
-        <div><label class="l" for="selA">Left (before)</label><select id="selA"></select></div>
-        <div><label class="l" for="selB">Right (after)</label><select id="selB"></select></div>
+<style>
+/* MD3 modal bottom sheet */
+#scrim{position:fixed;inset:0;background:var(--scrim);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+#scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;z-index:41;background:var(--sf-c);border-radius:28px 28px 0 0;box-shadow:var(--e3);max-height:88dvh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s cubic-bezier(.2,0,0,1)}
+.sheet.on{transform:none}
+.sheet .drag{width:32px;height:4px;border-radius:2px;background:var(--ol);opacity:.5;margin:14px auto 6px;flex:none}
+.sheet .hd{display:flex;align-items:center;padding:0 8px 0 24px;flex:none}
+.sheet .hd h2{flex:1;margin:0;font:400 22px/28px Roboto,sans-serif}
+.sheet .bd{overflow-y:auto;padding:4px 24px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sec{padding:16px 0;border-bottom:1px solid var(--ol-v)}
+.sec:last-child{border-bottom:0}
+.sec h3{margin:0 0 12px;font:500 14px/20px Roboto,sans-serif;letter-spacing:.1px;color:var(--on-sf)}
+.hint{color:var(--on-sf-v);font-size:13px;line-height:18px;margin:8px 0 0}
+.hint a{color:var(--pri)}
+/* segmented buttons (full) */
+.segf{display:flex;border:1px solid var(--ol);border-radius:20px;overflow:hidden}
+.segf button{flex:1;min-height:48px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-weight:500;border-right:1px solid var(--ol)}
+.segf button:last-child{border-right:0}
+.segf button small{font-weight:400;font-size:12px;color:var(--on-sf-v)}
+.segf button[aria-pressed=true]{background:var(--sec-c);color:var(--on-sec-c)}
+.segf button[aria-pressed=true] small{color:var(--on-sec-c)}
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.sc{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin:0 -24px;padding-left:24px;padding-right:24px;scrollbar-width:none}
+.chip{height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--ol);font-weight:500;font-size:14px;color:var(--on-sf-v);display:inline-flex;align-items:center;gap:6px;flex:none}
+.chip[aria-pressed=true]{background:var(--sec-c);color:var(--on-sec-c);border-color:transparent}
+.chip[aria-pressed=true]::before{content:"check";font-family:"Material Symbols Rounded";font-size:18px}
+.chip:disabled{opacity:.38}
+.chips.m .chip{min-width:58px;justify-content:center}
+.chips.m .chip[aria-pressed=true]::before{display:none}
+/* fields */
+.fld{position:relative;display:block}
+.fld select{appearance:none;width:100%;height:56px;border:1px solid var(--ol);border-radius:4px;background:transparent;padding:16px 40px 0 16px;font-size:16px}
+.fld span{position:absolute;left:16px;top:8px;font-size:12px;color:var(--on-sf-v);pointer-events:none}
+.fld::after{content:"arrow_drop_down";font-family:"Material Symbols Rounded";position:absolute;right:10px;top:16px;font-size:24px;color:var(--on-sf-v);pointer-events:none}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.sl{display:flex;justify-content:space-between;font-size:14px;color:var(--on-sf-v);margin-top:12px}
+.sl b{color:var(--on-sf);font-weight:500}
+.fbtn{width:100%;height:48px;border-radius:24px;background:var(--pri);color:var(--on-pri);font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px}
+.fbtn:disabled{opacity:.38}
+/* results list */
+.lst{display:flex;flex-direction:column;margin:0 -24px}
+.lst .it{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 24px;min-height:64px}
+.lst .it .ic{width:40px;height:40px;border-radius:20px;background:var(--pri-c);color:var(--on-pri-c);display:grid;place-items:center;flex:none;font:500 12px/1 Roboto,sans-serif}
+.lst .it.no .ic{background:var(--sf-chh);color:var(--on-sf-v)}
+.lst .it div{flex:1}
+.lst .it b{display:block;font-weight:400;font-size:16px;line-height:24px}
+.lst .it small{display:block;color:var(--on-sf-v);font-size:13px;line-height:18px}
+.tbtn{height:40px;padding:0 12px;border-radius:20px;color:var(--pri);font-weight:500;display:flex;align-items:center;gap:4px;flex:none}
+.tbtn:disabled{opacity:.38}
+/* radio list for date picker */
+.rad{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:10px 24px;min-height:56px;margin:0 -24px;width:calc(100% + 48px)}
+.rad .ms{color:var(--on-sf-v)}
+.rad[aria-checked=true] .ms{color:var(--pri)}
+.rad b{font-weight:400;font-size:16px;display:block}
+.rad small{color:var(--on-sf-v);font-size:13px;display:block}
+</style>
+<div id="scrim"></div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="drag"></div>
+  <div class="hd"><h2 id="shT">Dates &amp; settings</h2><button class="ib" data-close aria-label="Close"><span class="ms">close</span></button></div>
+  <div class="bd">
+    <div class="sec">
+      <h3>Imagery source</h3>
+      <div class="segf" role="group" aria-label="Imagery source">
+        <button id="srcS2" aria-pressed="true">Sentinel-2<small>10 m · every 5 days</small></button>
+        <button id="srcWB" aria-pressed="false">High-res archive<small>≈0.3–0.6 m · few/yr</small></button>
       </div>
-      <p class="note">Drag the white handle on the map to wipe between the two dates.</p>
+      <p class="hint" id="srcHint"></p>
     </div>
 
-    <div id="tlBox" hidden>
-      <div class="row">
-        <button class="btn go" id="play" style="flex:0 1 120px">▶ Play</button>
-        <div><label class="l" for="speed">Hold each frame</label>
-          <select id="speed"><option value="600">0.6 s</option><option value="1200" selected>1.2 s</option><option value="2500">2.5 s</option></select></div>
+    <div class="sec" id="s2Sec">
+      <h3>Months to compare</h3>
+      <div class="chips sc" id="quick"></div>
+      <div class="row2" style="margin-top:14px">
+        <label class="fld"><span>Year</span><select id="year"></select></label>
+        <div><div class="sl" style="margin-top:0"><span>Max cloud</span><b id="cloudV">20%</b></div><input type="range" id="cloud" min="0" max="60" step="5" value="20" aria-label="Max cloud"></div>
       </div>
-      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Frame">
-      <div id="tlBar"></div>
+      <div class="chips m" id="months" style="margin-top:12px"></div>
+      <p class="hint" id="selNote"></p>
     </div>
 
-    <h2>Images found</h2>
-    <div class="res" id="res"></div>
-  </div>
+    <div class="sec" id="wbSec" hidden>
+      <h3>Years to search</h3>
+      <div class="row2">
+        <label class="fld"><span>From</span><select id="wbFrom"></select></label>
+        <label class="fld"><span>To</span><select id="wbTo"></select></label>
+      </div>
+      <p class="hint">Lists each distinct capture over the point under the red pin. These come from Esri's World Imagery archive (Maxar, Airbus and others), which updates a site a few times a year at best.</p>
+    </div>
 
-  <p class="note">Sentinel-2 imagery comes from the Copernicus programme, via the free Earth Search catalogue (Element 84, AWS). Each pixel is 10 m, so you can see sites, slabs and footprints but not individual floors. Cloud % is for the whole 110 km tile, so if one image looks hazy, use “Other date” to try the next one.
-  <br><a id="cdse" href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Open this spot in Copernicus Browser</a></p>
-</section>
+    <div class="sec">
+      <button class="fbtn" id="find" style="margin-top:0"><span class="ms">travel_explore</span>Find images at the pin</button>
+      <div class="lst" id="res" style="margin-top:8px"></div>
+    </div>
+
+    <div class="sec" id="toneSec">
+      <h3>Image tone (Sentinel-2)</h3>
+      <div class="chips" id="tones"></div>
+      <div class="sl"><span>Exposure</span><b id="expV">0</b></div>
+      <input type="range" id="exp" min="-1.5" max="1.5" step="0.1" value="0" aria-label="Exposure">
+      <div class="sl"><span>Contrast</span><b id="gamV">1.3</b></div>
+      <input type="range" id="gam" min="0.8" max="2.2" step="0.05" value="1.3" aria-label="Contrast">
+      <p class="hint">Built from the raw red, green and blue bands, so bright desert, sand and new concrete no longer burn out. Drag Exposure left if a month still looks washed out.</p>
+    </div>
+
+    <div class="sec">
+      <h3>Reference map under the imagery</h3>
+      <div class="chips" id="bmChips"></div>
+      <p class="hint">Imagery © Copernicus Sentinel data (ESA/EU), found through Earth Search by Element 84. High-res archive and satellite reference map © Esri, Maxar, Earthstar Geographics. Streets © OpenStreetMap contributors. Place search by Photon (Komoot).
+      <br><a id="cdse" href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Open this spot in Copernicus Browser</a></p>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="pick" role="dialog" aria-modal="true" aria-labelledby="pkT">
+  <div class="drag"></div>
+  <div class="hd"><h2 id="pkT">Choose date</h2><button class="ib" data-close aria-label="Close"><span class="ms">close</span></button></div>
+  <div class="bd" id="pickBd"></div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.12.1/proj4.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
@@ -173,52 +307,37 @@ input[type=range]{width:100%;accent-color:var(--hot);min-height:36px}
 {
 const STAC = 'https://earth-search.aws.element84.com/v1/search';
 const COLLS = ['sentinel-2-c1-l2a', 'sentinel-2-l2a'];
+const WB_CFG = 'https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json';
+const PHOTON = 'https://photon.komoot.io/api/';
+const NOMI = 'https://nominatim.openstreetmap.org/search';
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k, d){ try { const v = localStorage.getItem('sw2.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+                set(k, v){ try { localStorage.setItem('sw2.' + k, JSON.stringify(v)); } catch(e){} } };
+const fmtD = d => d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
 
-const PLACES = [
-  ['UAE', [
-    ['Dubai – Downtown / Business Bay', 25.1890, 55.2750],
-    ['Dubai – Dubai South / Expo City', 24.9620, 55.1500],
-    ['Dubai – Palm Jebel Ali', 25.0030, 54.9890],
-    ['Dubai – Dubai Creek Harbour', 25.2010, 55.3460],
-    ['Abu Dhabi – Saadiyat Island', 24.5420, 54.4330],
-    ['Abu Dhabi – Yas Island', 24.4890, 54.6070],
-    ['Abu Dhabi – Al Reem Island', 24.4990, 54.4040],
-    ['Sharjah – Aljada', 25.3060, 55.4630],
-    ['Ras Al Khaimah – Al Marjan Island', 25.6650, 55.7400],
-    ['Al Ain', 24.2075, 55.7447]
-  ]],
-  ['Saudi Arabia', [
-    ['Riyadh – King Abdullah Financial District', 24.7640, 46.6410],
-    ['Riyadh – New Murabba', 24.8450, 46.6500],
-    ['Riyadh – Diriyah Gate', 24.7350, 46.5750],
-    ['Riyadh – King Salman Park', 24.7300, 46.7300],
-    ['Qiddiya', 24.5500, 46.3000],
-    ['NEOM – The Line (east)', 28.2200, 35.3500],
-    ['NEOM – Oxagon', 27.9300, 35.2800],
-    ['Red Sea Global – Shura Island', 25.4500, 36.6000],
-    ['Jeddah – Jeddah Central / Tower', 21.7350, 39.0900],
-    ['Al Khobar / Dammam', 26.3000, 50.1900],
-    ['AlUla', 26.6100, 37.9200]
-  ]],
-  ['Other MEA', [
-    ['Doha – Lusail', 25.4200, 51.4900],
-    ['Muscat', 23.5880, 58.3829],
-    ['Manama – Bahrain', 26.2235, 50.5876],
-    ['Kuwait City', 29.3759, 47.9774],
-    ['Egypt – New Administrative Capital', 30.0200, 31.7600],
-    ['Cairo', 30.0444, 31.2357],
-    ['Amman', 31.9539, 35.9106],
-    ['Casablanca', 33.5731, -7.5898],
-    ['Nairobi', -1.2921, 36.8219],
-    ['Lagos – Eko Atlantic', 6.4100, 3.4100],
-    ['Johannesburg', -26.2041, 28.0473]
-  ]]
+const POPULAR = [
+  ['Downtown Dubai & Business Bay', 'Dubai, UAE', 25.1890, 55.2750],
+  ['Dubai South / Expo City', 'Dubai, UAE', 24.9620, 55.1500],
+  ['Palm Jebel Ali', 'Dubai, UAE', 25.0030, 54.9890],
+  ['Dubai Creek Harbour', 'Dubai, UAE', 25.2010, 55.3460],
+  ['Saadiyat Island', 'Abu Dhabi, UAE', 24.5420, 54.4330],
+  ['Yas Island', 'Abu Dhabi, UAE', 24.4890, 54.6070],
+  ['Al Marjan Island', 'Ras Al Khaimah, UAE', 25.6650, 55.7400],
+  ['King Abdullah Financial District', 'Riyadh, KSA', 24.7640, 46.6410],
+  ['New Murabba', 'Riyadh, KSA', 24.8450, 46.6500],
+  ['Diriyah Gate', 'Riyadh, KSA', 24.7350, 46.5750],
+  ['Qiddiya', 'Riyadh region, KSA', 24.5500, 46.3000],
+  ['NEOM – The Line', 'Tabuk, KSA', 28.2200, 35.3500],
+  ['NEOM – Oxagon', 'Tabuk, KSA', 27.9300, 35.2800],
+  ['Red Sea Global – Shura Island', 'Tabuk, KSA', 25.4500, 36.6000],
+  ['Jeddah Central', 'Jeddah, KSA', 21.7350, 39.0900],
+  ['Lusail', 'Doha, Qatar', 25.4200, 51.4900],
+  ['New Administrative Capital', 'Egypt', 30.0200, 31.7600]
 ];
 
-// UTM zones for the whole MEA region (north and south) so Sentinel-2 tiles show in their native grid
+// --- projections: UTM zones covering MEA so Sentinel-2 shows in its native 10 m grid ---
 for (let z = 25; z <= 45; z++) {
   proj4.defs('EPSG:326' + z, '+proj=utm +zone=' + z + ' +datum=WGS84 +units=m +no_defs');
   proj4.defs('EPSG:327' + z, '+proj=utm +zone=' + z + ' +south +datum=WGS84 +units=m +no_defs');
@@ -226,358 +345,611 @@ for (let z = 25; z <= 45; z++) {
 ol.proj.proj4.register(proj4);
 const zoneEpsg = (lon, lat) => 'EPSG:' + (lat >= 0 ? 326 : 327) + String(Math.floor((lon + 180) / 6) + 1).padStart(2, '0');
 
-const store = { get(k, d){ try { const v = localStorage.getItem('sw.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
-                set(k, v){ try { localStorage.setItem('sw.' + k, JSON.stringify(v)); } catch(e){} } };
+// --- state ---
+let src = store.get('src', 's2');            // 's2' | 'wb'
+let mode = 'cmp';                             // 'cmp' | 'tl'
+let entries = [];                             // found images, oldest first
+let selA = 0, selB = 0, swipe = 0.5, frame = 0;
+let tone = store.get('tone', { exp: 0, gam: 1.3 });
+let bm = store.get('bm', 'sat');
+let searchedAt = null;
 
-// ---------- map ----------
-const osm = new ol.layer.Tile({ source: new ol.source.OSM({ crossOrigin: 'anonymous' }) });
-const esri = new ol.layer.Tile({ visible: false, source: new ol.source.XYZ({
+// --- UI helpers ---
+let snT;
+function snack(msg, ms, action) {
+  clearTimeout(snT); const s = $('snack');
+  if (!msg) { s.classList.remove('on'); return; }
+  $('snackT').textContent = msg; s.classList.add('on');
+  const a = $('snackA');
+  if (action) { a.hidden = false; a.textContent = action[0]; a.onclick = () => { s.classList.remove('on'); action[1](); }; } else a.hidden = true;
+  if (ms) snT = setTimeout(() => s.classList.remove('on'), ms);
+}
+let busy = 0;
+const prog = d => { busy = Math.max(0, busy + d); $('prog').style.display = busy ? 'block' : 'none'; };
+
+// --- map & layers ---
+const osm = new ol.layer.Tile({ visible: false, source: new ol.source.OSM({ crossOrigin: 'anonymous' }) });
+const sat = new ol.layer.Tile({ visible: false, source: new ol.source.XYZ({
   url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  crossOrigin: 'anonymous', maxZoom: 19, attributions: 'Reference imagery © Esri, Maxar, Earthstar Geographics' }) });
-const layA = new ol.layer.WebGLTile({ visible: false, zIndex: 3 });
-const layB = new ol.layer.WebGLTile({ visible: false, zIndex: 2 });
-let curEpsg = null;
-const map = new ol.Map({ target: 'map', layers: [osm, esri, layB, layA],
-  controls: ol.control.defaults.defaults({ rotate: false, attributionOptions: { collapsible: true } }) });
+  crossOrigin: 'anonymous', maxZoom: 19, attributions: 'Esri, Maxar, Earthstar Geographics' }) });
+const ch = n => ['^', ['clamp', ['/', ['-', ['band', n], ['var', 'off']], ['var', 'max']], 0, 1], ['var', 'ig']];
+const s2Style = () => ({ variables: { off: 1000, max: 3300, ig: 1 / 1.3 },
+  color: ['array', ch(1), ch(2), ch(3), ['case', ['==', ['band', 1], 0], 0, 1]] });
+const s2A = new ol.layer.WebGLTile({ visible: false, zIndex: 3, style: s2Style() });
+const s2B = new ol.layer.WebGLTile({ visible: false, zIndex: 2, style: s2Style() });
+const wbA = new ol.layer.Tile({ visible: false, zIndex: 3 });
+const wbB = new ol.layer.Tile({ visible: false, zIndex: 2 });
+const pinEl = document.createElement('div');
+pinEl.innerHTML = '<span class="ms f" style="font-size:40px;color:#e8492b;text-shadow:0 1px 3px rgba(0,0,0,.6)">location_on</span>';
+const pin = new ol.Overlay({ element: pinEl, positioning: 'bottom-center', stopEvent: false });
+const map = new ol.Map({ target: 'map', layers: [osm, sat, s2B, s2A, wbB, wbA], overlays: [pin],
+  controls: ol.control.defaults.defaults({ zoom: false, rotate: false, attributionOptions: { collapsible: true, collapsed: true } }) });
+let curProj = null, pinLL = null;
 
-function setView(epsg, lon, lat, res) {
+function setView(proj, lon, lat, mpp) {
   const old = map.getView();
-  const r = res || (old && old.getResolution()) || 20;
-  curEpsg = epsg;
-  map.setView(new ol.View({ projection: epsg, center: ol.proj.fromLonLat([lon, lat], epsg), resolution: r, maxResolution: 2000, minResolution: 1 }));
-  map.getView().on('change:center', onMove);
-  onMove();
+  let m = mpp;
+  if (!m && old && old.getResolution()) m = old.getResolution() * (curProj === 'EPSG:3857' ? Math.cos(lat * Math.PI / 180) : 1);
+  m = m || 12;
+  const res = proj === 'EPSG:3857' ? m / Math.cos(lat * Math.PI / 180) : m;
+  curProj = proj;
+  map.setView(new ol.View({ projection: proj, center: ol.proj.fromLonLat([lon, lat], proj), resolution: res,
+    maxResolution: proj === 'EPSG:3857' ? 40000 : 4000, minResolution: proj === 'EPSG:3857' ? 0.15 : 0.6, constrainResolution: false }));
+  if (pinLL) pin.setPosition(ol.proj.fromLonLat(pinLL, proj));
 }
-function centerLL() { return ol.proj.toLonLat(map.getView().getCenter(), curEpsg); }
-function onMove() {
-  const [lon, lat] = centerLL();
-  $('cdse').href = 'https://browser.dataspace.copernicus.eu/?zoom=15&lat=' + lat.toFixed(5) + '&lng=' + lon.toFixed(5);
-}
-map.on('moveend', () => { const [lon, lat] = centerLL(); store.set('pos', [lon, lat, map.getView().getResolution()]); });
+const centerLL = () => ol.proj.toLonLat(map.getView().getCenter(), curProj);
+function setPin(lon, lat) { pinLL = [lon, lat]; pin.setPosition(ol.proj.fromLonLat(pinLL, curProj)); store.set('pin', pinLL); updLinks(); }
+function updLinks() { const p = pinLL || centerLL(); $('cdse').href = 'https://browser.dataspace.copernicus.eu/?zoom=15&lat=' + p[1].toFixed(5) + '&lng=' + p[0].toFixed(5); }
+map.on('moveend', () => {
+  const c = centerLL(); store.set('pos', [c[0], c[1], map.getView().getResolution() * (curProj === 'EPSG:3857' ? Math.cos(c[1] * Math.PI / 180) : 1)]);
+  if (searchedAt && entries.length) {
+    const d = ol.sphere.getDistance(c, searchedAt);
+    $('here').classList.toggle('on', d > 6000);
+  }
+});
+// long-press (Android fires contextmenu) or right-click drops the pin
+map.getViewport().addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const ll = ol.proj.toLonLat(map.getEventCoordinate(e), curProj); setPin(ll[0], ll[1]);
+  snack('Pin moved', 4000, ['Find images', find]);
+});
 
-$('bmOsm').onclick = () => { osm.setVisible(true); esri.setVisible(false); $('bmOsm').setAttribute('aria-pressed', 'true'); $('bmEsri').setAttribute('aria-pressed', 'false'); };
-$('bmEsri').onclick = () => { osm.setVisible(false); esri.setVisible(true); $('bmOsm').setAttribute('aria-pressed', 'false'); $('bmEsri').setAttribute('aria-pressed', 'true'); };
+$('zIn').onclick = () => map.getView().animate({ zoom: map.getView().getZoom() + 1, duration: 200 });
+$('zOut').onclick = () => map.getView().animate({ zoom: map.getView().getZoom() - 1, duration: 200 });
 
-// ---------- place picker ----------
-$('place').innerHTML = '<option value="">Pick a place…</option>' + PLACES.map((g, gi) =>
-  '<optgroup label="' + esc(g[0]) + '">' + g[1].map((p, pi) => '<option value="' + gi + ':' + pi + '">' + esc(p[0]) + '</option>').join('') + '</optgroup>').join('');
-function goTo(lon, lat, res) {
-  const e = zoneEpsg(lon, lat);
-  if (e !== curEpsg) setView(e, lon, lat, res);
-  else { map.getView().setCenter(ol.proj.fromLonLat([lon, lat], curEpsg)); if (res) map.getView().setResolution(res); }
+// reference map
+const BMS = [['sat', 'Satellite'], ['osm', 'Streets'], ['none', 'None']];
+function applyBm() {
+  sat.setVisible(bm === 'sat'); osm.setVisible(bm === 'osm');
+  $('bmChips').innerHTML = BMS.map(b => '<button class="chip" data-b="' + b[0] + '" aria-pressed="' + (bm === b[0]) + '">' + b[1] + '</button>').join('');
+  store.set('bm', bm);
 }
-$('place').onchange = () => {
-  const v = $('place').value; if (!v) return;
-  const [gi, pi] = v.split(':').map(Number); const p = PLACES[gi][1][pi];
-  goTo(p[2], p[1], 15);
-};
-$('coord').onchange = () => {
-  const m = $('coord').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
-  if (!m) { status('Type it like 25.1972, 55.2744', 2500); return; }
+$('bmChips').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { bm = b.dataset.b; applyBm(); } };
+$('layersBtn').onclick = () => { bm = BMS[(BMS.findIndex(b => b[0] === bm) + 1) % BMS.length][0]; applyBm(); snack('Reference map: ' + BMS.find(b => b[0] === bm)[1], 1500); };
+
+// --- place search (Photon, typed like any map app) ---
+const q = $('q'), sug = $('sug');
+let sugItems = [], sugK = -1, sT, sAbort;
+function parseLL(t) {
+  const m = t.match(/@?(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)/);
+  if (!m) return null;
   const lat = +m[1], lon = +m[2];
-  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { status('Those coordinates are out of range', 2500); return; }
-  $('place').value = ''; goTo(lon, lat, 8);
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lat, lon] : null;
+}
+function showSug(list, head) {
+  sugItems = list; sugK = -1;
+  if (!list.length) { sug.innerHTML = '<div class="empty">' + esc(head || 'No places found') + '</div>'; sug.classList.add('on'); return; }
+  sug.innerHTML = (head ? '<div class="h">' + esc(head) + '</div>' : '') + list.map((s, i) =>
+    '<button role="option" data-i="' + i + '"><span class="ms">' + s.icon + '</span><span style="flex:1;min-width:0"><b>' + esc(s.name) + '</b><small>' + esc(s.sub) + '</small></span></button>').join('');
+  sug.classList.add('on');
+}
+const popular = () => showSug(POPULAR.map(p => ({ name: p[0], sub: p[1], lat: p[2], lon: p[3], icon: 'construction' })), 'Major projects – UAE, KSA, MEA');
+async function geocode(t) {
+  const c = centerLL();
+  try {
+    sAbort && sAbort.abort(); sAbort = new AbortController();
+    const r = await fetch(PHOTON + '?q=' + encodeURIComponent(t) + '&limit=7&lang=en&lat=' + c[1].toFixed(3) + '&lon=' + c[0].toFixed(3), { signal: sAbort.signal });
+    if (!r.ok) throw 0;
+    const j = await r.json();
+    return (j.features || []).map(f => {
+      const p = f.properties || {};
+      const sub = [p.street, p.district, p.city, p.state, p.country].filter((v, i, a) => v && v !== p.name && a.indexOf(v) === i).join(', ');
+      return { name: p.name || sub || 'Place', sub, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
+        ext: p.extent, icon: /city|town|village|state|country/.test(p.osm_value || p.type || '') ? 'location_city' : 'location_on' };
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    const r = await fetch(NOMI + '?format=jsonv2&limit=7&q=' + encodeURIComponent(t));
+    const j = await r.json();
+    return j.map(p => ({ name: p.name || p.display_name.split(',')[0], sub: p.display_name, lat: +p.lat, lon: +p.lon,
+      ext: p.boundingbox ? [+p.boundingbox[2], +p.boundingbox[1], +p.boundingbox[3], +p.boundingbox[0]] : null, icon: 'location_on' }));
+  }
+}
+function onType() {
+  const t = q.value.trim(); $('sClear').hidden = !t;
+  clearTimeout(sT);
+  if (!t) { popular(); return; }
+  const ll = parseLL(t);
+  if (ll) { showSug([{ name: ll[0].toFixed(5) + ', ' + ll[1].toFixed(5), sub: 'Go to these coordinates', lat: ll[0], lon: ll[1], icon: 'pin_drop', coord: true }]); return; }
+  if (t.length < 2) return;
+  sT = setTimeout(async () => {
+    prog(1);
+    try { const l = await geocode(t); if (q.value.trim() === t) showSug(l); }
+    catch (e) { if (!e || e.name !== 'AbortError') showSug([], 'Search is unavailable right now'); }
+    finally { prog(-1); }
+  }, 280);
+}
+function pickPlace(s) {
+  q.value = s.coord ? s.name : s.name; q.blur(); closeSug();
+  const want = src === 'wb' ? 'EPSG:3857' : zoneEpsg(s.lon, s.lat);
+  const mpp = s.ext ? null : (s.coord ? 4 : 8);
+  if (want !== curProj) setView(want, s.lon, s.lat, mpp || 10);
+  if (s.ext && !s.coord) {
+    const ex = ol.proj.transformExtent([s.ext[0], s.ext[3], s.ext[2], s.ext[1]], 'EPSG:4326', curProj);
+    map.getView().fit(ex, { padding: [120, 40, 160, 40], maxZoom: 16, duration: 300 });
+  } else {
+    map.getView().animate({ center: ol.proj.fromLonLat([s.lon, s.lat], curProj), resolution: (mpp || 8) / (curProj === 'EPSG:3857' ? Math.cos(s.lat * Math.PI / 180) : 1), duration: 300 });
+  }
+  setPin(s.lon, s.lat);
+  setTimeout(find, 350);
+}
+function closeSug() { sug.classList.remove('on'); $('sBack').firstChild.textContent = 'search'; }
+q.addEventListener('focus', () => { $('sBack').firstChild.textContent = 'arrow_back'; onType(); });
+q.addEventListener('input', onType);
+q.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (!sugItems.length) return;
+    sugK = (sugK + (e.key === 'ArrowDown' ? 1 : -1) + sugItems.length) % sugItems.length;
+    [...sug.querySelectorAll('button')].forEach((b, i) => b.classList.toggle('k', i === sugK));
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (sugItems.length) pickPlace(sugItems[Math.max(0, sugK)]);
+  } else if (e.key === 'Escape') { q.blur(); closeSug(); }
+});
+sug.addEventListener('pointerdown', e => e.preventDefault());
+sug.onclick = e => { const b = e.target.closest('[data-i]'); if (b) pickPlace(sugItems[+b.dataset.i]); };
+$('sBack').onclick = () => { if (sug.classList.contains('on')) { q.blur(); closeSug(); } else q.focus(); };
+$('sClear').onclick = () => { q.value = ''; q.focus(); onType(); };
+document.addEventListener('pointerdown', e => { if (!$('sbar').contains(e.target)) closeSug(); });
+$('sLoc').onclick = () => {
+  if (!navigator.geolocation) { snack('Location is not available in this browser', 2500); return; }
+  prog(1);
+  navigator.geolocation.getCurrentPosition(p => { prog(-1); pickPlace({ name: 'My location', sub: '', lat: p.coords.latitude, lon: p.coords.longitude, coord: true }); },
+    () => { prog(-1); snack('Could not get your location', 2500); }, { enableHighAccuracy: true, timeout: 10000 });
 };
 
-// ---------- month picker ----------
-const today = new Date();
-const curY = today.getFullYear(), curM = today.getMonth();
-$('year').innerHTML = Array.from({ length: curY - 2017 + 1 }, (_, i) => curY - i).map(y => '<option>' + y + '</option>').join('');
-let sel = store.get('sel', [[2026, 0], [2026, 5], [2026, 10]]);
-const key = p => p[0] * 12 + p[1];
-function renderMonths() {
-  const y = +$('year').value;
-  $('months').innerHTML = MON.map((m, i) => {
-    const fut = y > curY || (y === curY && i > curM);
-    const on = sel.some(p => p[0] === y && p[1] === i);
-    return '<button class="chip" data-m="' + i + '" aria-pressed="' + on + '"' + (fut ? ' disabled style="opacity:.35"' : '') + '>' + m + '</button>';
-  }).join('');
-  sel.sort((a, b) => key(a) - key(b));
-  $('selNote').textContent = sel.length ? 'Selected: ' + sel.map(p => MON[p[1]] + ' ' + p[0]).join(' · ') : 'Pick at least two months.';
-  $('find').disabled = sel.length < 1;
-  store.set('sel', sel);
+// --- sheets ---
+function openSheet(id) { $('scrim').classList.add('on'); $(id).classList.add('on'); }
+function closeSheets() { $('scrim').classList.remove('on'); document.querySelectorAll('.sheet').forEach(s => s.classList.remove('on')); }
+$('scrim').onclick = closeSheets;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+document.querySelectorAll('.sheet .drag').forEach(d => {
+  let y0 = null; const sh = d.parentElement;
+  d.parentElement.addEventListener('touchstart', e => { if (e.target === d || e.target.closest('.hd')) y0 = e.touches[0].clientY; }, { passive: true });
+  d.parentElement.addEventListener('touchmove', e => { if (y0 != null) { const dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = 'translateY(' + dy + 'px)'; } }, { passive: true });
+  d.parentElement.addEventListener('touchend', e => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; sh.style.transform = ''; y0 = null; if (dy > 80) closeSheets(); });
+});
+$('openSheet').onclick = () => openSheet('sheet');
+
+// --- source toggle ---
+function applySrc() {
+  $('srcS2').setAttribute('aria-pressed', src === 's2'); $('srcWB').setAttribute('aria-pressed', src === 'wb');
+  $('s2Sec').hidden = src !== 's2'; $('wbSec').hidden = src !== 'wb'; $('toneSec').hidden = src !== 's2';
+  $('srcHint').textContent = src === 's2'
+    ? 'Free Copernicus imagery, a new pass about every 5 days. Best for regular month-by-month progress on larger sites.'
+    : 'Much sharper (individual buildings, cranes, roads) but captured only a few times a year, and each capture shows its real date.';
+  store.set('src', src);
 }
-$('months').onclick = e => {
-  const b = e.target.closest('.chip'); if (!b || b.disabled) return;
-  const y = +$('year').value, m = +b.dataset.m;
-  const i = sel.findIndex(p => p[0] === y && p[1] === m);
-  if (i >= 0) sel.splice(i, 1); else if (sel.length < 24) sel.push([y, m]); else status('Up to 24 months at a time', 2000);
-  renderMonths();
-};
-$('year').onchange = renderMonths;
+function switchSrc(s) {
+  if (s === src) return;
+  closeSheets(); stopPlay(); hideImagery();
+  src = s; entries = []; renderRes(); renderDates(); applySrc();
+  const c = centerLL(), p = pinLL || c;
+  setView(src === 'wb' ? 'EPSG:3857' : zoneEpsg(p[0], p[1]), c[0], c[1]);
+  find();
+}
+$('srcS2').onclick = () => switchSrc('s2');
+$('srcWB').onclick = () => switchSrc('wb');
+
+// --- Sentinel-2 month picker ---
+const now = new Date(), curY = now.getFullYear(), curM = now.getMonth();
+$('year').innerHTML = Array.from({ length: curY - 2017 + 1 }, (_, i) => curY - i).map(y => '<option>' + y + '</option>').join('');
+let sel = store.get('sel', [[curY, 0], [curY, 5], [curY, 10]].filter(p => p[1] <= curM));
 const QUICK = [
   ['Jan · Jun · Nov ' + curY, () => [[curY, 0], [curY, 5], [curY, 10]].filter(p => p[1] <= curM)],
   ['Every month ' + curY, () => Array.from({ length: curM + 1 }, (_, i) => [curY, i])],
   ['Last 12 months', () => Array.from({ length: 12 }, (_, i) => { const d = new Date(curY, curM - 11 + i, 1); return [d.getFullYear(), d.getMonth()]; })],
-  ['Every Jan 2019→' + curY, () => Array.from({ length: curY - 2019 + 1 }, (_, i) => [2019 + i, 0])],
-  ['Quarterly 2025–' + curY, () => { const o = []; for (let y = 2025; y <= curY; y++) for (const m of [0, 3, 6, 9]) if (y < curY || m <= curM) o.push([y, m]); return o; }],
-  ['Clear', () => []]
+  ['Each Jan 2019→' + curY, () => Array.from({ length: curY - 2019 + 1 }, (_, i) => [2019 + i, 0])],
+  ['Quarterly 2025→', () => { const o = []; for (let y = 2025; y <= curY; y++) for (const m of [0, 3, 6, 9]) if (y < curY || m <= curM) o.push([y, m]); return o; }]
 ];
-$('quick').innerHTML = QUICK.map((q, i) => '<button class="chip" data-q="' + i + '">' + esc(q[0]) + '</button>').join('');
-$('quick').onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; sel = QUICK[+b.dataset.q][1](); if (sel.length) $('year').value = sel[sel.length - 1][0]; renderMonths(); };
-$('cloud').value = store.get('cloud', 20); $('cloudV').textContent = $('cloud').value;
-$('cloud').oninput = () => { $('cloudV').textContent = $('cloud').value; store.set('cloud', +$('cloud').value); };
-
-// ---------- status ----------
-let stT;
-function status(msg, ms) {
-  clearTimeout(stT); const s = $('status');
-  if (!msg) { s.style.display = 'none'; return; }
-  s.textContent = msg; s.style.display = 'block';
-  if (ms) stT = setTimeout(() => s.style.display = 'none', ms);
+$('quick').innerHTML = QUICK.map((x, i) => '<button class="chip" data-q="' + i + '">' + esc(x[0]) + '</button>').join('') + '<button class="chip" data-q="x">Clear</button>';
+$('quick').onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; sel = b.dataset.q === 'x' ? [] : QUICK[+b.dataset.q][1](); if (sel.length) $('year').value = sel[sel.length - 1][0]; renderMonths(); };
+function renderMonths() {
+  const y = +$('year').value;
+  sel.sort((a, b) => a[0] * 12 + a[1] - b[0] * 12 - b[1]);
+  $('months').innerHTML = MON.map((m, i) => {
+    const fut = y > curY || (y === curY && i > curM);
+    return '<button class="chip" data-m="' + i + '" aria-pressed="' + sel.some(p => p[0] === y && p[1] === i) + '"' + (fut ? ' disabled' : '') + '>' + m + '</button>';
+  }).join('');
+  $('selNote').textContent = sel.length ? sel.length + ' month' + (sel.length > 1 ? 's' : '') + ': ' + sel.map(p => MON[p[1]] + ' ' + p[0]).join(' · ') : 'Pick two or more months.';
+  store.set('sel', sel);
 }
+$('months').onclick = e => {
+  const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;
+  const y = +$('year').value, m = +b.dataset.m, i = sel.findIndex(p => p[0] === y && p[1] === m);
+  if (i >= 0) sel.splice(i, 1); else if (sel.length < 24) sel.push([y, m]); else snack('Up to 24 months at a time', 2000);
+  renderMonths();
+};
+$('year').onchange = renderMonths;
+$('cloud').value = store.get('cloud', 20); $('cloudV').textContent = $('cloud').value + '%';
+$('cloud').oninput = () => { $('cloudV').textContent = $('cloud').value + '%'; store.set('cloud', +$('cloud').value); };
 
-// ---------- STAC search ----------
+// wayback year range
+const yOpts = Array.from({ length: curY - 2014 + 1 }, (_, i) => curY - i).map(y => '<option>' + y + '</option>').join('');
+$('wbFrom').innerHTML = yOpts; $('wbTo').innerHTML = yOpts;
+$('wbFrom').value = store.get('wbFrom', curY - 2); $('wbTo').value = store.get('wbTo', curY);
+$('wbFrom').onchange = $('wbTo').onchange = () => { store.set('wbFrom', +$('wbFrom').value); store.set('wbTo', +$('wbTo').value); };
+
+// --- tone ---
+const TONES = [['Desert & city', 0, 1.3], ['Natural', 0.3, 1.15], ['Hazy day', -0.4, 1.6], ['Dark scenes', 0.8, 1.2]];
+function applyTone() {
+  const max = 3300 * Math.pow(2, -tone.exp);
+  [s2A, s2B].forEach(l => l.updateStyleVariables({ max, ig: 1 / tone.gam }));
+  $('exp').value = tone.exp; $('gam').value = tone.gam;
+  $('expV').textContent = (tone.exp > 0 ? '+' : '') + (+tone.exp).toFixed(1);
+  $('gamV').textContent = (+tone.gam).toFixed(2);
+  $('tones').innerHTML = TONES.map((t, i) => '<button class="chip" data-t="' + i + '" aria-pressed="' + (Math.abs(t[1] - tone.exp) < .01 && Math.abs(t[2] - tone.gam) < .01) + '">' + t[0] + '</button>').join('');
+  store.set('tone', tone);
+}
+$('tones').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = TONES[+b.dataset.t]; tone = { exp: t[1], gam: t[2] }; applyTone(); };
+$('exp').oninput = () => { tone.exp = +$('exp').value; applyTone(); };
+$('gam').oninput = () => { tone.gam = +$('gam').value; applyTone(); };
+
+// --- Sentinel-2 search ---
+const bandHref = (it, k) => {
+  const a = it.assets && it.assets[k]; if (!a) return null;
+  let h = a.href; const s3 = h.match(/^s3:\/\/([^/]+)\/(.+)$/);
+  if (s3) h = 'https://' + s3[1] + '.s3.us-west-2.amazonaws.com/' + s3[2];
+  return /\.tiff?$/i.test(h) ? h : null;
+};
+const hasRGB = it => bandHref(it, 'red') && bandHref(it, 'green') && bandHref(it, 'blue');
+function offsetOf(it) {
+  const p = it.properties || {}, rb = it.assets.red && it.assets.red['raster:bands'];
+  if (rb && rb[0] && typeof rb[0].offset === 'number' && rb[0].scale) return Math.round(-rb[0].offset / rb[0].scale);
+  if (p['earthsearch:boa_offset_applied'] === true) return 0;
+  const pb = parseFloat(p['s2:processing_baseline'] || '0');
+  return pb >= 4 ? 1000 : 0;
+}
+const tileOf = it => (it.properties['grid:code'] || it.properties['s2:mgrs_tile'] || '').replace('MGRS-', '');
 const epsgOf = it => {
   const p = it.properties || {};
   if (p['proj:epsg']) return 'EPSG:' + p['proj:epsg'];
   if (p['proj:code']) return p['proj:code'];
   const g = (p['grid:code'] || '').match(/MGRS-(\d+)([C-X])/);
-  if (g) return 'EPSG:' + (g[2] >= 'N' ? 326 : 327) + g[1].padStart(2, '0');
-  return null;
+  return g ? 'EPSG:' + (g[2] >= 'N' ? 326 : 327) + g[1].padStart(2, '0') : null;
 };
-const hrefOf = it => {
-  const a = it.assets && (it.assets.visual || it.assets.TCI || it.assets['visual-jp2']);
-  if (!a) return null;
-  let h = a.href;
-  const s3 = h.match(/^s3:\/\/([^/]+)\/(.+)$/);
-  if (s3) h = 'https://' + s3[1] + '.s3.us-west-2.amazonaws.com/' + s3[2];
-  return /\.tiff?$/i.test(h) ? h : null;
-};
-const tileOf = it => (it.properties['grid:code'] || it.properties['s2:mgrs_tile'] || '').replace('MGRS-', '');
 let badColl = store.get('badColl', null);
-
-async function searchMonth(lon, lat, y, m, maxCloud) {
-  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const mm = String(m + 1).padStart(2, '0');
-  const body = {
-    collections: COLLS, limit: 40,
-    intersects: { type: 'Point', coordinates: [lon, lat] },
+async function stacMonth(lon, lat, y, m, maxCloud) {
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), mm = String(m + 1).padStart(2, '0');
+  const r = await fetch(STAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    collections: COLLS, limit: 40, intersects: { type: 'Point', coordinates: [lon, lat] },
     datetime: y + '-' + mm + '-01T00:00:00Z/' + y + '-' + mm + '-' + last + 'T23:59:59Z',
-    query: { 'eo:cloud_cover': { lte: maxCloud } },
-    sortby: [{ field: 'properties.eo:cloud_cover', direction: 'asc' }]
-  };
-  const r = await fetch(STAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error('Catalogue error ' + r.status);
-  const j = await r.json();
-  return (j.features || []).filter(f => hrefOf(f));
+    query: { 'eo:cloud_cover': { lte: maxCloud } }, sortby: [{ field: 'properties.eo:cloud_cover', direction: 'asc' }] }) });
+  if (!r.ok) throw new Error('catalogue ' + r.status);
+  return ((await r.json()).features || []).filter(hasRGB);
 }
+async function pool(items, n, fn) { const q2 = items.slice(); await Promise.all(Array.from({ length: n }, async () => { while (q2.length) await fn(q2.shift()); })); }
 
-// one "period" = one month; holds ranked candidate scenes
-let periods = [], tile = null;
-function rank(list) {
-  // same-date duplicates across collections: keep both, prefer the collection that loads
-  return list.slice().sort((a, b) => {
-    const ta = tile && tileOf(a) === tile ? 0 : 1, tb = tile && tileOf(b) === tile ? 0 : 1;
-    if (ta !== tb) return ta - tb;
-    const ca = a.collection === badColl ? 1 : 0, cb = b.collection === badColl ? 1 : 0;
+async function findS2(lon, lat) {
+  if (!sel.length) { snack('Pick some months first', 2500, ['Open', () => openSheet('sheet')]); return []; }
+  const maxCloud = +$('cloud').value;
+  const ps = sel.map(p => ({ y: p[0], m: p[1], cands: [], i: 0, st: 'wait' }));
+  let done = 0;
+  await pool(ps, 3, async p => {
+    try { p.cands = await stacMonth(lon, lat, p.y, p.m, maxCloud); p.st = p.cands.length ? 'ok' : 'none'; } catch (e) { p.st = 'err'; }
+    snack('Searching Sentinel-2… ' + (++done) + ' / ' + ps.length);
+  });
+  if (ps.every(p => p.st === 'err')) throw new Error('net');
+  const cnt = {};
+  ps.forEach(p => p.cands.slice(0, 3).forEach(c => { const t = tileOf(c); cnt[t] = (cnt[t] || 0) + 1; }));
+  const tile = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  ps.forEach(p => p.cands.sort((a, b) => {
+    const ta = tileOf(a) === tile ? 0 : 1, tb = tileOf(b) === tile ? 0 : 1; if (ta !== tb) return ta - tb;
     const dc = (a.properties['eo:cloud_cover'] || 0) - (b.properties['eo:cloud_cover'] || 0);
     if (Math.abs(dc) > 0.5) return dc;
-    return ca - cb;
-  });
+    return (a.collection === badColl ? 1 : 0) - (b.collection === badColl ? 1 : 0);
+  }));
+  return ps.map(p => ({ kind: 's2', p, month: MON[p.m] + ' ' + p.y, ok: p.st === 'ok', st: p.st }));
 }
 
-$('find').onclick = async () => {
-  if (!sel.length) return;
-  stopPlay();
-  const [lon, lat] = centerLL();
-  const maxCloud = +$('cloud').value;
-  $('find').disabled = true;
-  periods = sel.map(p => ({ y: p[0], m: p[1], cands: [], i: 0, state: 'wait' }));
-  tile = null;
-  $('out').hidden = false; renderRes();
-  let done = 0;
-  status('Searching 0 / ' + periods.length + ' months…');
-  // run a few at a time
-  const queue = periods.slice();
-  async function worker() {
-    while (queue.length) {
-      const p = queue.shift();
-      try { p.cands = await searchMonth(lon, lat, p.y, p.m, maxCloud); p.state = p.cands.length ? 'ok' : 'none'; }
-      catch (e) { p.state = 'err'; p.err = e.message; }
-      done++; status('Searching ' + done + ' / ' + periods.length + ' months…');
-    }
+// --- Wayback (high-res archive) search ---
+let wbCfg = null;
+async function wbConfig() {
+  if (wbCfg) return wbCfg;
+  const r = await fetch(WB_CFG); if (!r.ok) throw new Error('cfg');
+  const j = await r.json();
+  wbCfg = Object.keys(j).map(k => {
+    const v = j[k], m = (v.itemTitle || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+    return { num: +k, url: v.itemURL, meta: v.metadataLayerUrl, rel: m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null };
+  }).filter(x => x.url && x.rel).sort((a, b) => a.rel - b.rel);
+  return wbCfg;
+}
+function parseSrcDate(a) {
+  const k = Object.keys(a);
+  const kd = k.find(x => /^SRC_DATE$/i.test(x)), kd2 = k.find(x => /^SRC_DATE2$/i.test(x));
+  let v = kd && a[kd];
+  if (v != null && /^\d{8}$/.test(String(v))) { const s = String(v); return new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); }
+  v = kd2 ? a[kd2] : v;
+  if (v == null || v === '' || v === 'Null') return null;
+  if (typeof v === 'number' || /^\d{10,}$/.test(String(v))) return new Date(+v);
+  const d = new Date(v); return isNaN(d) ? null : new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+async function wbCapture(rel, lon, lat) {
+  if (!rel.meta) return null;
+  const d = 0.002, url = rel.meta.replace(/\/$/, '') + '/identify?f=json&tolerance=0&returnGeometry=false&layers=all&sr=4326&geometryType=esriGeometryPoint' +
+    '&geometry=' + encodeURIComponent(lon + ',' + lat) + '&mapExtent=' + [lon - d, lat - d, lon + d, lat + d].join(',') + '&imageDisplay=400,400,96';
+  const r = await fetch(url); if (!r.ok) throw new Error('meta');
+  const j = await r.json();
+  let best = null;
+  (j.results || []).forEach(x => {
+    const a = x.attributes || {}, dt = parseSrcDate(a); if (!dt) return;
+    const resK = Object.keys(a).find(k => /^(SAMP_RES|SRC_RES)$/i.test(k));
+    const res = resK ? parseFloat(a[resK]) : 99;
+    const provK = Object.keys(a).find(k => /^(NICE_DESC|SRC_DESC|NICE_NAME)$/i.test(k));
+    if (!best || res < best.res) best = { date: dt, res, prov: provK ? a[provK] : '' };
+  });
+  return best;
+}
+async function findWB(lon, lat) {
+  const cfg = await wbConfig();
+  const y0 = Math.min(+$('wbFrom').value, +$('wbTo').value), y1 = Math.max(+$('wbFrom').value, +$('wbTo').value);
+  // releases published from the start year up to 6 months after the end year (captures appear later than they're taken)
+  const rels = cfg.filter(r => r.rel >= new Date(Date.UTC(y0, 0, 1)) && r.rel <= new Date(Date.UTC(y1 + 1, 6, 1)));
+  if (!rels.length) return [];
+  let done = 0, metaOk = 0;
+  await pool(rels.slice(), 6, async r => {
+    try { r.cap = await wbCapture(r, lon, lat); if (r.cap) metaOk++; } catch (e) { r.cap = null; }
+    snack('Checking high-res archive… ' + (++done) + ' / ' + rels.length);
+  });
+  if (!metaOk) {
+    // metadata unavailable: show every release by its publish date instead
+    return rels.map(r => ({ kind: 'wb', r, date: r.rel, label: fmtD(r.rel), sub: 'archive release (capture date unknown)', ok: true }));
   }
-  await Promise.all([worker(), worker(), worker()]);
-  // choose the MGRS tile seen most often so every date lines up on the same grid
-  const count = {};
-  periods.forEach(p => p.cands.slice(0, 3).forEach(c => { const t = tileOf(c); count[t] = (count[t] || 0) + 1; }));
-  tile = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
-  periods.forEach(p => { p.cands = rank(p.cands); p.i = 0; });
-  $('find').disabled = false;
-  const ok = periods.filter(p => p.state === 'ok');
-  if (!ok.length) {
-    const err = periods.find(p => p.state === 'err');
-    status(err ? 'Could not reach the image catalogue – check your connection' : 'No clear images found – raise max cloud or pick other months', 4000);
-    renderRes(); return;
-  }
-  status('');
-  const e = epsgOf(ok[0].cands[0]);
-  if (e && e !== curEpsg) setView(e, lon, lat);
-  fillSelects();
-  renderRes();
-  mode === 'cmp' ? showCompare() : prepTimelapse();
-  document.getElementById('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
+  const byCap = new Map();
+  rels.forEach(r => { if (!r.cap) return; const k = r.cap.date.toISOString().slice(0, 10); if (!byCap.has(k)) byCap.set(k, r); });
+  return [...byCap.values()].filter(r => r.cap.date.getUTCFullYear() >= y0 && r.cap.date.getUTCFullYear() <= y1)
+    .sort((a, b) => a.cap.date - b.cap.date)
+    .map(r => ({ kind: 'wb', r, date: r.cap.date, label: fmtD(r.cap.date),
+      sub: [r.cap.prov, r.cap.res && r.cap.res < 50 ? r.cap.res.toFixed(1) + ' m' : ''].filter(Boolean).join(' · ') || 'high-res capture', ok: true }));
+}
 
-const label = p => MON[p.m] + ' ' + p.y;
-const cur = p => p.cands[p.i];
-const fmtDate = it => { const d = new Date(it.properties.datetime); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+// --- entry helpers ---
+const okE = () => entries.filter(e => e.ok);
+function eDate(e) { return e.kind === 's2' ? new Date(e.p.cands[e.p.i].properties.datetime) : e.date; }
+function eLabel(e) { return fmtD(eDate(e)); }
+function eSub(e) {
+  if (e.kind === 'wb') return e.sub;
+  const it = e.p.cands[e.p.i];
+  return 'Sentinel-2 · cloud ' + Math.round(it.properties['eo:cloud_cover'] || 0) + '% · tile ' + tileOf(it);
+}
+
+// --- main search ---
+let findSeq = 0;
+async function find() {
+  const p = pinLL || centerLL();
+  if (!pinLL) setPin(p[0], p[1]);
+  const seq = ++findSeq;
+  stopPlay(); prog(1); $('find').disabled = true; $('here').classList.remove('on');
+  try {
+    const list = src === 's2' ? await findS2(p[0], p[1]) : await findWB(p[0], p[1]);
+    if (seq !== findSeq) return;
+    entries = list; searchedAt = p;
+    const ok = okE();
+    renderRes();
+    if (!ok.length) {
+      hideImagery(); renderDates();
+      snack(src === 's2' ? 'No clear Sentinel-2 images – try other months or raise max cloud' : 'No high-res captures in those years here', 4000, ['Settings', () => openSheet('sheet')]);
+      return;
+    }
+    snack(ok.length + (src === 's2' ? ' months found' : ' high-res captures found') + (ok.length < 2 ? ' – add more to compare' : ''), 2500);
+    if (src === 's2') { const e = epsgOf(ok[0].p.cands[0]); if (e && e !== curProj) { const c = centerLL(); setView(e, c[0], c[1]); } }
+    selA = 0; selB = ok.length - 1; frame = ok.length - 1;
+    show();
+  } catch (e) {
+    if (seq === findSeq) { snack('Could not reach the imagery catalogue – check your connection', 4000, ['Retry', find]); }
+  } finally { if (seq === findSeq) { prog(-1); $('find').disabled = false; } else prog(-1); }
+}
+$('find').onclick = () => { closeSheets(); find(); };
+$('here').onclick = () => { setPin(...(centerLL())); find(); };
 
 function renderRes() {
-  $('res').innerHTML = periods.map((p, k) => {
-    if (p.state === 'wait') return '<div class="it none"><b>' + label(p) + '</b><small>searching…</small><span></span></div>';
-    if (p.state !== 'ok') return '<div class="it none"><b>' + label(p) + '</b><small>' + (p.state === 'err' ? 'catalogue unreachable' : 'no image under the cloud limit') + '</small><span></span></div>';
-    const it = cur(p), cc = Math.round(it.properties['eo:cloud_cover'] || 0);
-    return '<div class="it"><b>' + label(p) + '</b><small>' + esc(fmtDate(it)) + ' · cloud ' + cc + '%<span class="cl"><i style="width:' + Math.min(100, cc) + '%"></i></span><br>tile ' + esc(tileOf(it)) + ' · ' + (p.i + 1) + ' of ' + p.cands.length + '</small>' +
-      '<button class="btn alt" data-k="' + k + '"' + (p.cands.length < 2 ? ' disabled' : '') + '>Other date</button></div>';
+  if (!entries.length) { $('res').innerHTML = '<p class="hint" style="padding:0 24px">Search a place, or long-press the map to drop the pin there, then tap Find images.</p>'; return; }
+  $('res').innerHTML = entries.map((e, k) => {
+    if (!e.ok) return '<div class="it no"><span class="ic">' + esc(e.month.slice(0, 3)) + '</span><div><b>' + esc(e.month) + '</b><small>' + (e.st === 'err' ? 'catalogue unreachable' : 'no image under the cloud limit') + '</small></div></div>';
+    const ic = e.kind === 's2' ? e.month.slice(0, 3) : String(eDate(e).getUTCFullYear()).slice(2) + "'";
+    const alt = e.kind === 's2' ? '<button class="tbtn" data-k="' + k + '"' + (e.p.cands.length < 2 ? ' disabled' : '') + '><span class="ms">refresh</span>Other date</button>' : '';
+    return '<div class="it"><span class="ic">' + esc(ic) + '</span><div><b>' + esc(eLabel(e)) + '</b><small>' + esc(eSub(e)) + (e.kind === 's2' ? ' · ' + (e.p.i + 1) + '/' + e.p.cands.length : '') + '</small></div>' + alt + '</div>';
   }).join('');
 }
 $('res').onclick = e => {
-  const b = e.target.closest('.alt'); if (!b) return;
-  const p = periods[+b.dataset.k]; p.i = (p.i + 1) % p.cands.length;
-  renderRes(); refresh();
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const en = entries[+b.dataset.k]; en.p.i = (en.p.i + 1) % en.p.cands.length;
+  renderRes(); show();
 };
 
-// ---------- sources (with fallback if a bucket refuses the browser) ----------
-const srcCache = new Map();
-function sourceFor(p, onFail) {
-  const it = cur(p), url = hrefOf(it);
-  if (srcCache.has(url)) return srcCache.get(url);
-  const s = new ol.source.GeoTIFF({ sources: [{ url, nodata: 0 }], transition: 0, interpolate: true });
+// --- sources ---
+const cache = new Map();
+function sourceFor(e, onFail) {
+  if (e.kind === 'wb') {
+    const k = 'wb' + e.r.num;
+    if (!cache.has(k)) cache.set(k, new ol.source.XYZ({ url: e.r.url.replace('{level}', '{z}').replace('{row}', '{y}').replace('{col}', '{x}'),
+      maxZoom: 20, transition: 0, attributions: 'High-res archive © Esri, Maxar, Earthstar Geographics' }));
+    return cache.get(k);
+  }
+  const it = e.p.cands[e.p.i], k = it.id + it.collection;
+  if (cache.has(k)) return cache.get(k);
+  const s = new ol.source.GeoTIFF({ normalize: false, interpolate: true, transition: 0,
+    sources: ['red', 'green', 'blue'].map(b => ({ url: bandHref(it, b) })) });
   s.on('change', () => {
-    if (s.getState() === 'error') {
-      srcCache.delete(url);
-      if (it.collection && it.collection !== badColl) { badColl = it.collection; store.set('badColl', badColl); }
-      if (p.i + 1 < p.cands.length) { p.i++; renderRes(); onFail && onFail(); }
-      else status('Could not load imagery for ' + label(p), 4000);
-    }
+    if (s.getState() !== 'error') return;
+    cache.delete(k);
+    if (it.collection && it.collection !== badColl) { badColl = it.collection; store.set('badColl', badColl); }
+    if (e.p.i + 1 < e.p.cands.length) { e.p.i++; renderRes(); onFail && onFail(); } else snack('Could not load imagery for ' + e.month, 3500);
   });
-  srcCache.set(url, s);
-  if (srcCache.size > 30) srcCache.delete(srcCache.keys().next().value);
+  s._off = offsetOf(it);
+  cache.set(k, s);
+  if (cache.size > 40) cache.delete(cache.keys().next().value);
   return s;
 }
-
-// ---------- compare (swipe) ----------
-let mode = 'cmp', swipe = 0.5;
-const okList = () => periods.filter(p => p.state === 'ok');
-function fillSelects() {
-  const ok = okList();
-  const opts = ok.map(p => '<option value="' + periods.indexOf(p) + '">' + label(p) + '</option>').join('');
-  $('selA').innerHTML = opts; $('selB').innerHTML = opts;
-  $('selA').value = periods.indexOf(ok[0]);
-  $('selB').value = periods.indexOf(ok[ok.length - 1]);
+const pair = () => src === 's2' ? [s2A, s2B] : [wbA, wbB];
+function setSrc(layer, e, onFail) {
+  const s = sourceFor(e, onFail);
+  if (layer.getSource() !== s) layer.setSource(s);
+  if (e.kind === 's2') layer.updateStyleVariables({ off: s._off });
+  layer.setVisible(true);
 }
-$('selA').onchange = $('selB').onchange = () => showCompare();
+function hideImagery() { [s2A, s2B, wbA, wbB].forEach(l => l.setVisible(false)); $('swipe').style.display = 'none'; $('player').classList.remove('on'); }
+
+// --- compare (swipe) ---
+function clipWebGL(e) {
+  if (mode !== 'cmp') return;
+  const gl = e.context, [w, h] = map.getSize();
+  const bl = ol.render.getRenderPixel(e, [0, h]), tr = ol.render.getRenderPixel(e, [w * swipe, 0]);
+  gl.enable(gl.SCISSOR_TEST); gl.scissor(bl[0], bl[1], Math.max(0, tr[0] - bl[0]), Math.max(0, tr[1] - bl[1]));
+}
+s2A.on('prerender', clipWebGL);
+s2A.on('postrender', e => e.context.disable(e.context.SCISSOR_TEST));
+let clipped = false;
+wbA.on('prerender', e => {
+  clipped = mode === 'cmp'; if (!clipped) return;
+  const c = e.context, [w, h] = map.getSize(), x = w * swipe;
+  const p = [[0, 0], [x, 0], [x, h], [0, h]].map(q2 => ol.render.getRenderPixel(e, q2));
+  c.save(); c.beginPath(); c.moveTo(p[0][0], p[0][1]); p.slice(1).forEach(q2 => c.lineTo(q2[0], q2[1])); c.closePath(); c.clip();
+});
+wbA.on('postrender', e => { if (clipped) e.context.restore(); clipped = false; });
+
+function placeSwipe() {
+  const w = window.innerWidth, x = swipe * w;
+  $('swipe').style.left = x + 'px';
+  $('knob').setAttribute('aria-valuenow', Math.round(swipe * 100));
+  const L = $('labL'), R = $('labR');
+  L.style.opacity = x - 40 - L.offsetWidth < 4 ? 0 : 1;
+  R.style.opacity = x + 40 + R.offsetWidth > w - 4 ? 0 : 1;
+}
+{
+  let drag = false;
+  const mv = e => { swipe = Math.min(1, Math.max(0, e.clientX / window.innerWidth)); placeSwipe(); map.render(); };
+  ['knob', 'grab'].forEach(id => {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => { drag = true; el.setPointerCapture(e.pointerId); mv(e); e.preventDefault(); e.stopPropagation(); });
+    el.addEventListener('pointermove', e => { if (drag) mv(e); });
+    el.addEventListener('pointerup', () => drag = false);
+    el.addEventListener('pointercancel', () => drag = false);
+  });
+  $('knob').addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') swipe = Math.max(0, swipe - .05); else if (e.key === 'ArrowRight') swipe = Math.min(1, swipe + .05); else return;
+    placeSwipe(); map.render();
+  });
+  window.addEventListener('resize', () => { if (mode === 'cmp') placeSwipe(); });
+}
 
 function showCompare() {
-  const ok = okList(); if (!ok.length) return;
-  const pa = periods[+$('selA').value], pb = periods[+$('selB').value];
-  layA.setSource(sourceFor(pa, showCompare)); layB.setSource(sourceFor(pb, showCompare));
-  layA.setVisible(true); layB.setVisible(true);
-  layA.setZIndex(3); layB.setZIndex(2);
-  $('divider').style.display = 'block';
-  $('tagA').style.display = $('tagB').style.display = 'block';
-  $('tagA').textContent = '◀ ' + fmtDate(cur(pa));
-  $('tagB').textContent = fmtDate(cur(pb)) + ' ▶';
-  $('bigdate').style.display = 'none';
-  placeDivider();
-  map.render();
+  const ok = okE(); if (!ok.length) return;
+  selA = Math.min(selA, ok.length - 1); selB = Math.min(selB, ok.length - 1);
+  const [A, B] = pair(), ea = ok[selA], eb = ok[selB];
+  [s2A, s2B, wbA, wbB].forEach(l => { if (l !== A && l !== B) l.setVisible(false); });
+  setSrc(A, ea, showCompare); setSrc(B, eb, showCompare);
+  A.setZIndex(3); B.setZIndex(2);
+  $('player').classList.remove('on');
+  $('swipe').style.display = ok.length > 1 ? 'block' : 'none';
+  $('labLd').textContent = eLabel(ea); $('labRd').textContent = eLabel(eb);
+  renderDates(); placeSwipe(); map.render();
 }
-// WebGL scissor clips layer A to the left of the handle
-layA.on('prerender', e => {
-  if (mode !== 'cmp') return;
-  const gl = e.context, size = map.getSize();
-  const bl = ol.render.getRenderPixel(e, [0, size[1]]);
-  const tr = ol.render.getRenderPixel(e, [size[0] * swipe, 0]);
-  gl.enable(gl.SCISSOR_TEST);
-  gl.scissor(bl[0], bl[1], Math.max(0, tr[0] - bl[0]), Math.max(0, tr[1] - bl[1]));
-});
-layA.on('postrender', e => { e.context.disable(e.context.SCISSOR_TEST); });
-
-function placeDivider() { $('divider').style.left = (swipe * 100) + '%'; }
-{
-  const d = $('divider'); let drag = false;
-  const move = e => { const r = $('mapwrap').getBoundingClientRect(); swipe = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); placeDivider(); map.render(); };
-  d.addEventListener('pointerdown', e => { drag = true; d.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
-  d.addEventListener('pointermove', e => { if (drag) move(e); });
-  d.addEventListener('pointerup', () => drag = false);
-  d.addEventListener('pointercancel', () => drag = false);
-  d.tabIndex = 0;
-  d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') swipe = Math.max(0, swipe - .05); else if (e.key === 'ArrowRight') swipe = Math.min(1, swipe + .05); else return; placeDivider(); map.render(); });
+function renderDates() {
+  const ok = okE();
+  if (!ok.length) { $('dates').innerHTML = ''; return; }
+  if (mode === 'cmp') {
+    const a = ok[selA], b = ok[selB];
+    $('dates').innerHTML = ok.length < 2
+      ? '<button class="dchip" data-pick="B"><span class="k">IMAGE</span><span class="t">' + esc(eLabel(b)) + '</span><span class="ms">expand_more</span></button>'
+      : '<button class="dchip" data-pick="A" aria-label="Change before date"><span class="k">BEFORE</span><span class="t">' + esc(eLabel(a)) + '</span><span class="ms">expand_more</span></button>' +
+        '<button class="dchip b" data-pick="B" aria-label="Change after date"><span class="k">AFTER</span><span class="t">' + esc(eLabel(b)) + '</span><span class="ms">expand_more</span></button>';
+  } else {
+    const e = ok[frame];
+    $('dates').innerHTML = '<div class="dchip" id="bigdate"><span class="t">' + esc(eLabel(e)) + '</span><small>' + esc(eSub(e)) + ' · ' + (frame + 1) + ' of ' + ok.length + '</small></div>';
+  }
 }
+$('dates').onclick = e => {
+  const b = e.target.closest('[data-pick]'); if (!b) return;
+  const which = b.dataset.pick, ok = okE(), cur = which === 'A' ? selA : selB;
+  $('pkT').textContent = which === 'A' ? 'Before (left side)' : 'After (right side)';
+  $('pickBd').innerHTML = ok.map((en, i) => '<button class="rad" role="radio" aria-checked="' + (i === cur) + '" data-i="' + i + '"><span class="ms">' + (i === cur ? 'radio_button_checked' : 'radio_button_unchecked') + '</span><span><b>' + esc(eLabel(en)) + '</b><small>' + esc(eSub(en)) + '</small></span></button>').join('');
+  $('pickBd').onclick = ev => { const r = ev.target.closest('[data-i]'); if (!r) return; if (which === 'A') selA = +r.dataset.i; else selB = +r.dataset.i; closeSheets(); showCompare(); };
+  openSheet('pick');
+};
 
-// ---------- time-lapse ----------
-let frame = 0, playing = false, playT = null, front = layB;
-function prepTimelapse() {
-  const ok = okList();
-  $('scrub').max = Math.max(0, ok.length - 1);
-  frame = Math.min(frame, ok.length - 1); if (frame < 0) frame = 0;
-  $('scrub').value = frame;
-  $('divider').style.display = 'none';
-  $('tagA').style.display = $('tagB').style.display = 'none';
-  layA.setZIndex(2); layB.setZIndex(3); front = layB;
-  layA.setVisible(true); layB.setVisible(true);
+// --- time-lapse: next frame loads underneath, swaps in once drawn ---
+let playing = false, playT = null, front = null, spd = store.get('spd', 1200);
+const SPDS = [600, 1200, 2500];
+$('spd').textContent = (spd / 1000) + ' s';
+$('spd').onclick = () => { spd = SPDS[(SPDS.indexOf(spd) + 1) % SPDS.length]; $('spd').textContent = (spd / 1000) + ' s'; store.set('spd', spd); };
+function prepTL() {
+  const ok = okE(); if (!ok.length) return;
+  $('swipe').style.display = 'none'; $('player').classList.add('on');
+  $('scrub').max = Math.max(0, ok.length - 1); frame = Math.min(frame, ok.length - 1);
+  const [A, B] = pair();
+  [s2A, s2B, wbA, wbB].forEach(l => { if (l !== A && l !== B) l.setVisible(false); });
+  front = B; A.setVisible(false); B.setZIndex(3);
   showFrame(frame, true);
 }
-function drawBar() {
-  const ok = okList();
-  $('tlBar').innerHTML = ok.map((_, i) => '<i class="' + (i === frame ? 'on' : i < frame ? 'ok' : '') + '"></i>').join('');
-}
-// loads the next frame underneath the current one, then swaps when tiles are drawn
+function ticks() { const n = okE().length; $('ticks').innerHTML = Array.from({ length: n }, (_, i) => '<i class="' + (i === frame ? 'on' : i < frame ? 'p' : '') + '"></i>').join(''); }
 function showFrame(i, instant) {
-  const ok = okList(); if (!ok.length) return Promise.resolve();
-  frame = i; $('scrub').value = i; drawBar();
-  const p = ok[i];
-  const back = front === layB ? layA : layB;
-  back.setSource(sourceFor(p, () => showFrame(frame, true)));
-  if (instant) { back.setZIndex(3); front.setZIndex(2); front = back; front.getSource() && map.render(); }
-  status('Loading ' + label(p) + '…');
+  const ok = okE(); if (!ok.length) return Promise.resolve();
+  frame = i; $('scrub').value = i; ticks(); renderDates();
+  const [A, B] = pair(); if (!front || (front !== A && front !== B)) front = B;
+  const back = front === A ? B : A;
+  setSrc(back, ok[i], () => showFrame(frame, true));
+  back.setZIndex(2); front.setZIndex(3);
+  if (instant) { back.setZIndex(3); front.setZIndex(2); front.setVisible(false); front = back; }
+  prog(1);
   return new Promise(res => {
-    map.once('rendercomplete', () => {
-      if (!instant) { back.setZIndex(3); front.setZIndex(2); front = back; }
-      $('bigdate').style.display = 'block';
-      $('bigdate').textContent = fmtDate(cur(p));
-      status('');
-      res();
-    });
-    map.render();
+    let done = false;
+    const fin = () => { if (done) return; done = true; if (!instant) { back.setZIndex(3); front.setZIndex(2); front = back; } prog(-1); res(); };
+    map.once('rendercomplete', fin); setTimeout(fin, 15000); map.render();
   });
 }
 async function loop() {
   if (!playing) return;
-  const n = okList().length;
-  await showFrame((frame + 1) % n, false);
-  if (!playing) return;
-  playT = setTimeout(loop, +$('speed').value);
+  await showFrame((frame + 1) % okE().length, false);
+  if (playing) playT = setTimeout(loop, spd);
 }
-function stopPlay() { playing = false; clearTimeout(playT); $('play').textContent = '▶ Play'; }
+function stopPlay() { playing = false; clearTimeout(playT); $('play').firstChild.textContent = 'play_arrow'; $('play').setAttribute('aria-label', 'Play time-lapse'); }
 $('play').onclick = () => {
   if (playing) { stopPlay(); return; }
-  if (okList().length < 2) { status('Find at least two months first', 2500); return; }
-  playing = true; $('play').textContent = '❚❚ Pause'; loop();
+  if (okE().length < 2) { snack('Find at least two dates first', 2500); return; }
+  playing = true; $('play').firstChild.textContent = 'pause'; $('play').setAttribute('aria-label', 'Pause'); loop();
 };
 $('scrub').oninput = () => { stopPlay(); showFrame(+$('scrub').value, true); };
 
-// ---------- tabs ----------
+// --- mode ---
 function setMode(m) {
-  mode = m;
-  $('tabCmp').setAttribute('aria-selected', m === 'cmp'); $('tabTl').setAttribute('aria-selected', m === 'tl');
-  $('cmpBox').hidden = m !== 'cmp'; $('tlBox').hidden = m !== 'tl';
-  stopPlay();
-  if (!okList().length) return;
-  m === 'cmp' ? showCompare() : prepTimelapse();
+  mode = m; stopPlay();
+  $('mCmp').setAttribute('aria-pressed', m === 'cmp'); $('mTl').setAttribute('aria-pressed', m === 'tl');
+  show();
 }
-$('tabCmp').onclick = () => setMode('cmp');
-$('tabTl').onclick = () => setMode('tl');
+function show() { if (!okE().length) return; mode === 'cmp' ? showCompare() : prepTL(); renderRes(); }
+$('mCmp').onclick = () => setMode('cmp');
+$('mTl').onclick = () => setMode('tl');
 
-function refresh() { if (!okList().length) return; mode === 'cmp' ? showCompare() : showFrame(frame, true); }
-
-// ---------- start ----------
-const pos = store.get('pos', [55.2750, 25.1890, 15]);
-setView(zoneEpsg(pos[0], pos[1]), pos[0], pos[1], pos[2]);
+// --- start ---
+const pos = store.get('pos', [55.2750, 25.1890, 8]);
+pinLL = store.get('pin', [pos[0], pos[1]]);
+setView(src === 'wb' ? 'EPSG:3857' : zoneEpsg(pinLL[0], pinLL[1]), pos[0], pos[1], pos[2]);
+setPin(pinLL[0], pinLL[1]);
 $('year').value = sel.length ? sel[sel.length - 1][0] : curY;
-renderMonths();
+renderMonths(); applySrc(); applyTone(); applyBm(); renderRes(); placeSwipe();
+find();
 }
 </script>
 </body>
