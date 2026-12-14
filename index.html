@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Site Watch</title>
+<meta name="description" content="Sentinel-2 satellite viewer for spotting construction change across the UAE, KSA and the wider MEA region, with month-vs-month swipe and time-lapse.">
+<meta name="theme-color" content="#0c2a2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.2.1/ol.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c2a2e;--panel:#10353a;--line:#24555b;--ink:#f1ece0;--dim:#a9c2c0;--sand:#e9d6ad;--hot:#ff5a36;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;margin:0;line-height:1.05}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+header h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+header h1 b{color:var(--hot);font-weight:700}
+header .sub{color:var(--dim);font-size:12px;margin-left:auto;text-align:right}
+</style>
+<header>
+  <h1>Site<b>Watch</b></h1>
+  <div class="sub">Sentinel-2 · 10 m<br>UAE · KSA · MEA</div>
+</header>
+
+<style>
+#mapwrap{position:relative;flex:1 1 55%;min-height:260px;background:#071b1e}
+#map{position:absolute;inset:0}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:3}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--hot)}
+#cross::before{left:12px;top:0;width:2px;height:26px}
+#cross::after{top:12px;left:0;height:2px;width:26px}
+#divider{position:absolute;top:0;bottom:0;left:50%;width:44px;margin-left:-22px;z-index:4;display:none;touch-action:none;cursor:ew-resize}
+#divider::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #000}
+#divider span{position:absolute;top:50%;left:4px;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:700;font-size:14px;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.tag{position:absolute;top:10px;z-index:4;background:rgba(7,27,30,.85);padding:5px 9px;border-radius:6px;font-size:13px;font-weight:600;display:none;max-width:45%}
+#tagA{left:10px}#tagB{right:10px;text-align:right}
+#bigdate{position:absolute;left:10px;bottom:28px;z-index:4;font:700 30px/1 "Space Grotesk",sans-serif;color:#fff;text-shadow:0 2px 8px #000;display:none}
+#status{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;background:rgba(7,27,30,.92);padding:6px 12px;border-radius:20px;font-size:13px;display:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+.ol-attribution{font-size:10px}
+.basemap{position:absolute;right:8px;bottom:30px;z-index:4;display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.basemap button{background:rgba(7,27,30,.88);border:0;padding:8px 10px;font-size:12px;min-height:36px}
+.basemap button[aria-pressed=true]{background:var(--sand);color:#111;font-weight:600}
+</style>
+<div id="mapwrap">
+  <div id="map"></div>
+  <div id="cross"></div>
+  <div id="divider"><span>⇔</span></div>
+  <div class="tag" id="tagA"></div><div class="tag" id="tagB"></div>
+  <div id="bigdate"></div>
+  <div id="status"></div>
+  <div class="basemap" role="group" aria-label="Reference map">
+    <button id="bmOsm" aria-pressed="true">Map</button>
+    <button id="bmEsri" aria-pressed="false">Hi-res ref</button>
+  </div>
+</div>
+
+<style>
+#panel{flex:0 1 45%;overflow-y:auto;background:var(--panel);border-top:3px solid var(--hot);padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row>*{flex:1 1 140px}
+label.l{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+select,input[type=text]{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
+.btn{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;font-weight:600}
+.btn.go{background:var(--hot);border-color:var(--hot);color:#fff}
+.btn:disabled{opacity:.45}
+h2{font-size:17px;margin:14px 0 8px;font-weight:700;color:var(--sand)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;min-width:48px;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:6px 12px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--sand);color:#111;border-color:var(--sand);font-weight:600}
+.quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.quick .chip{flex:none}
+.tabs{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 10px}
+.tabs button{flex:1;min-height:44px;border:0;background:var(--bg);font-weight:600}
+.tabs button[aria-selected=true]{background:var(--sand);color:#111}
+.res{display:grid;gap:6px}
+.res .it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.res .it b{font-family:"Space Grotesk",sans-serif;font-size:15px}
+.res .it small{color:var(--dim);display:block;font-size:12px}
+.res .it.none{opacity:.6}
+.res .it .alt{min-height:36px;padding:4px 10px;font-size:13px}
+.cl{display:inline-block;width:42px;height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden;vertical-align:middle;margin-left:6px}
+.cl i{position:absolute;inset:0 auto 0 0;background:var(--sand)}
+.note{font-size:12px;color:var(--dim);margin:8px 0 0}
+.note a{color:var(--sand)}
+input[type=range]{width:100%;accent-color:var(--hot);min-height:36px}
+#tlBar{display:flex;gap:4px;margin-top:8px}
+#tlBar i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+#tlBar i.on{background:var(--hot)}
+#tlBar i.ok{background:var(--sand)}
+</style>
+<section id="panel">
+  <div class="row">
+    <div>
+      <label class="l" for="place">Place</label>
+      <select id="place"></select>
+    </div>
+    <div>
+      <label class="l" for="coord">Or paste lat, lon (from Google Maps)</label>
+      <input type="text" id="coord" placeholder="25.1972, 55.2744" inputmode="decimal" autocomplete="off">
+    </div>
+  </div>
+  <p class="note" style="margin:-4px 0 6px">The red cross marks the point that gets searched. Pan the map to move it over your site.</p>
+
+  <h2>Which months</h2>
+  <div class="quick" id="quick"></div>
+  <div class="row">
+    <div style="flex:0 1 120px">
+      <label class="l" for="year">Year</label>
+      <select id="year"></select>
+    </div>
+    <div>
+      <label class="l" for="cloud">Max cloud: <span id="cloudV">20</span>%</label>
+      <input type="range" id="cloud" min="0" max="60" step="5" value="20">
+    </div>
+  </div>
+  <div class="chips" id="months"></div>
+  <p class="note" id="selNote"></p>
+  <div class="row" style="margin-top:10px">
+    <button class="btn go" id="find">Find images</button>
+  </div>
+
+  <div id="out" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabCmp" aria-selected="true">Before / after</button>
+      <button role="tab" id="tabTl" aria-selected="false">Time-lapse</button>
+    </div>
+
+    <div id="cmpBox">
+      <div class="row">
+        <div><label class="l" for="selA">Left (before)</label><select id="selA"></select></div>
+        <div><label class="l" for="selB">Right (after)</label><select id="selB"></select></div>
+      </div>
+      <p class="note">Drag the white handle on the map to wipe between the two dates.</p>
+    </div>
+
+    <div id="tlBox" hidden>
+      <div class="row">
+        <button class="btn go" id="play" style="flex:0 1 120px">▶ Play</button>
+        <div><label class="l" for="speed">Hold each frame</label>
+          <select id="speed"><option value="600">0.6 s</option><option value="1200" selected>1.2 s</option><option value="2500">2.5 s</option></select></div>
+      </div>
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Frame">
+      <div id="tlBar"></div>
+    </div>
+
+    <h2>Images found</h2>
+    <div class="res" id="res"></div>
+  </div>
+
+  <p class="note">Sentinel-2 imagery comes from the Copernicus programme, via the free Earth Search catalogue (Element 84, AWS). Each pixel is 10 m, so you can see sites, slabs and footprints but not individual floors. Cloud % is for the whole 110 km tile, so if one image looks hazy, use “Other date” to try the next one.
+  <br><a id="cdse" href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Open this spot in Copernicus Browser</a></p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.12.1/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ol@10.2.1/dist/ol.js"></script>
+<script>
+{
+const STAC = 'https://earth-search.aws.element84.com/v1/search';
+const COLLS = ['sentinel-2-c1-l2a', 'sentinel-2-l2a'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const PLACES = [
+  ['UAE', [
+    ['Dubai – Downtown / Business Bay', 25.1890, 55.2750],
+    ['Dubai – Dubai South / Expo City', 24.9620, 55.1500],
+    ['Dubai – Palm Jebel Ali', 25.0030, 54.9890],
+    ['Dubai – Dubai Creek Harbour', 25.2010, 55.3460],
+    ['Abu Dhabi – Saadiyat Island', 24.5420, 54.4330],
+    ['Abu Dhabi – Yas Island', 24.4890, 54.6070],
+    ['Abu Dhabi – Al Reem Island', 24.4990, 54.4040],
+    ['Sharjah – Aljada', 25.3060, 55.4630],
+    ['Ras Al Khaimah – Al Marjan Island', 25.6650, 55.7400],
+    ['Al Ain', 24.2075, 55.7447]
+  ]],
+  ['Saudi Arabia', [
+    ['Riyadh – King Abdullah Financial District', 24.7640, 46.6410],
+    ['Riyadh – New Murabba', 24.8450, 46.6500],
+    ['Riyadh – Diriyah Gate', 24.7350, 46.5750],
+    ['Riyadh – King Salman Park', 24.7300, 46.7300],
+    ['Qiddiya', 24.5500, 46.3000],
+    ['NEOM – The Line (east)', 28.2200, 35.3500],
+    ['NEOM – Oxagon', 27.9300, 35.2800],
+    ['Red Sea Global – Shura Island', 25.4500, 36.6000],
+    ['Jeddah – Jeddah Central / Tower', 21.7350, 39.0900],
+    ['Al Khobar / Dammam', 26.3000, 50.1900],
+    ['AlUla', 26.6100, 37.9200]
+  ]],
+  ['Other MEA', [
+    ['Doha – Lusail', 25.4200, 51.4900],
+    ['Muscat', 23.5880, 58.3829],
+    ['Manama – Bahrain', 26.2235, 50.5876],
+    ['Kuwait City', 29.3759, 47.9774],
+    ['Egypt – New Administrative Capital', 30.0200, 31.7600],
+    ['Cairo', 30.0444, 31.2357],
+    ['Amman', 31.9539, 35.9106],
+    ['Casablanca', 33.5731, -7.5898],
+    ['Nairobi', -1.2921, 36.8219],
+    ['Lagos – Eko Atlantic', 6.4100, 3.4100],
+    ['Johannesburg', -26.2041, 28.0473]
+  ]]
+];
+
+// UTM zones for the whole MEA region (north and south) so Sentinel-2 tiles show in their native grid
+for (let z = 25; z <= 45; z++) {
+  proj4.defs('EPSG:326' + z, '+proj=utm +zone=' + z + ' +datum=WGS84 +units=m +no_defs');
+  proj4.defs('EPSG:327' + z, '+proj=utm +zone=' + z + ' +south +datum=WGS84 +units=m +no_defs');
+}
+ol.proj.proj4.register(proj4);
+const zoneEpsg = (lon, lat) => 'EPSG:' + (lat >= 0 ? 326 : 327) + String(Math.floor((lon + 180) / 6) + 1).padStart(2, '0');
+
+const store = { get(k, d){ try { const v = localStorage.getItem('sw.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+                set(k, v){ try { localStorage.setItem('sw.' + k, JSON.stringify(v)); } catch(e){} } };
+
+// ---------- map ----------
+const osm = new ol.layer.Tile({ source: new ol.source.OSM({ crossOrigin: 'anonymous' }) });
+const esri = new ol.layer.Tile({ visible: false, source: new ol.source.XYZ({
+  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  crossOrigin: 'anonymous', maxZoom: 19, attributions: 'Reference imagery © Esri, Maxar, Earthstar Geographics' }) });
+const layA = new ol.layer.WebGLTile({ visible: false, zIndex: 3 });
+const layB = new ol.layer.WebGLTile({ visible: false, zIndex: 2 });
+let curEpsg = null;
+const map = new ol.Map({ target: 'map', layers: [osm, esri, layB, layA],
+  controls: ol.control.defaults.defaults({ rotate: false, attributionOptions: { collapsible: true } }) });
+
+function setView(epsg, lon, lat, res) {
+  const old = map.getView();
+  const r = res || (old && old.getResolution()) || 20;
+  curEpsg = epsg;
+  map.setView(new ol.View({ projection: epsg, center: ol.proj.fromLonLat([lon, lat], epsg), resolution: r, maxResolution: 2000, minResolution: 1 }));
+  map.getView().on('change:center', onMove);
+  onMove();
+}
+function centerLL() { return ol.proj.toLonLat(map.getView().getCenter(), curEpsg); }
+function onMove() {
+  const [lon, lat] = centerLL();
+  $('cdse').href = 'https://browser.dataspace.copernicus.eu/?zoom=15&lat=' + lat.toFixed(5) + '&lng=' + lon.toFixed(5);
+}
+map.on('moveend', () => { const [lon, lat] = centerLL(); store.set('pos', [lon, lat, map.getView().getResolution()]); });
+
+$('bmOsm').onclick = () => { osm.setVisible(true); esri.setVisible(false); $('bmOsm').setAttribute('aria-pressed', 'true'); $('bmEsri').setAttribute('aria-pressed', 'false'); };
+$('bmEsri').onclick = () => { osm.setVisible(false); esri.setVisible(true); $('bmOsm').setAttribute('aria-pressed', 'false'); $('bmEsri').setAttribute('aria-pressed', 'true'); };
+
+// ---------- place picker ----------
+$('place').innerHTML = '<option value="">Pick a place…</option>' + PLACES.map((g, gi) =>
+  '<optgroup label="' + esc(g[0]) + '">' + g[1].map((p, pi) => '<option value="' + gi + ':' + pi + '">' + esc(p[0]) + '</option>').join('') + '</optgroup>').join('');
+function goTo(lon, lat, res) {
+  const e = zoneEpsg(lon, lat);
+  if (e !== curEpsg) setView(e, lon, lat, res);
+  else { map.getView().setCenter(ol.proj.fromLonLat([lon, lat], curEpsg)); if (res) map.getView().setResolution(res); }
+}
+$('place').onchange = () => {
+  const v = $('place').value; if (!v) return;
+  const [gi, pi] = v.split(':').map(Number); const p = PLACES[gi][1][pi];
+  goTo(p[2], p[1], 15);
+};
+$('coord').onchange = () => {
+  const m = $('coord').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+  if (!m) { status('Type it like 25.1972, 55.2744', 2500); return; }
+  const lat = +m[1], lon = +m[2];
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { status('Those coordinates are out of range', 2500); return; }
+  $('place').value = ''; goTo(lon, lat, 8);
+};
+
+// ---------- month picker ----------
+const today = new Date();
+const curY = today.getFullYear(), curM = today.getMonth();
+$('year').innerHTML = Array.from({ length: curY - 2017 + 1 }, (_, i) => curY - i).map(y => '<option>' + y + '</option>').join('');
+let sel = store.get('sel', [[2026, 0], [2026, 5], [2026, 10]]);
+const key = p => p[0] * 12 + p[1];
+function renderMonths() {
+  const y = +$('year').value;
+  $('months').innerHTML = MON.map((m, i) => {
+    const fut = y > curY || (y === curY && i > curM);
+    const on = sel.some(p => p[0] === y && p[1] === i);
+    return '<button class="chip" data-m="' + i + '" aria-pressed="' + on + '"' + (fut ? ' disabled style="opacity:.35"' : '') + '>' + m + '</button>';
+  }).join('');
+  sel.sort((a, b) => key(a) - key(b));
+  $('selNote').textContent = sel.length ? 'Selected: ' + sel.map(p => MON[p[1]] + ' ' + p[0]).join(' · ') : 'Pick at least two months.';
+  $('find').disabled = sel.length < 1;
+  store.set('sel', sel);
+}
+$('months').onclick = e => {
+  const b = e.target.closest('.chip'); if (!b || b.disabled) return;
+  const y = +$('year').value, m = +b.dataset.m;
+  const i = sel.findIndex(p => p[0] === y && p[1] === m);
+  if (i >= 0) sel.splice(i, 1); else if (sel.length < 24) sel.push([y, m]); else status('Up to 24 months at a time', 2000);
+  renderMonths();
+};
+$('year').onchange = renderMonths;
+const QUICK = [
+  ['Jan · Jun · Nov ' + curY, () => [[curY, 0], [curY, 5], [curY, 10]].filter(p => p[1] <= curM)],
+  ['Every month ' + curY, () => Array.from({ length: curM + 1 }, (_, i) => [curY, i])],
+  ['Last 12 months', () => Array.from({ length: 12 }, (_, i) => { const d = new Date(curY, curM - 11 + i, 1); return [d.getFullYear(), d.getMonth()]; })],
+  ['Every Jan 2019→' + curY, () => Array.from({ length: curY - 2019 + 1 }, (_, i) => [2019 + i, 0])],
+  ['Quarterly 2025–' + curY, () => { const o = []; for (let y = 2025; y <= curY; y++) for (const m of [0, 3, 6, 9]) if (y < curY || m <= curM) o.push([y, m]); return o; }],
+  ['Clear', () => []]
+];
+$('quick').innerHTML = QUICK.map((q, i) => '<button class="chip" data-q="' + i + '">' + esc(q[0]) + '</button>').join('');
+$('quick').onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; sel = QUICK[+b.dataset.q][1](); if (sel.length) $('year').value = sel[sel.length - 1][0]; renderMonths(); };
+$('cloud').value = store.get('cloud', 20); $('cloudV').textContent = $('cloud').value;
+$('cloud').oninput = () => { $('cloudV').textContent = $('cloud').value; store.set('cloud', +$('cloud').value); };
+
+// ---------- status ----------
+let stT;
+function status(msg, ms) {
+  clearTimeout(stT); const s = $('status');
+  if (!msg) { s.style.display = 'none'; return; }
+  s.textContent = msg; s.style.display = 'block';
+  if (ms) stT = setTimeout(() => s.style.display = 'none', ms);
+}
+
+// ---------- STAC search ----------
+const epsgOf = it => {
+  const p = it.properties || {};
+  if (p['proj:epsg']) return 'EPSG:' + p['proj:epsg'];
+  if (p['proj:code']) return p['proj:code'];
+  const g = (p['grid:code'] || '').match(/MGRS-(\d+)([C-X])/);
+  if (g) return 'EPSG:' + (g[2] >= 'N' ? 326 : 327) + g[1].padStart(2, '0');
+  return null;
+};
+const hrefOf = it => {
+  const a = it.assets && (it.assets.visual || it.assets.TCI || it.assets['visual-jp2']);
+  if (!a) return null;
+  let h = a.href;
+  const s3 = h.match(/^s3:\/\/([^/]+)\/(.+)$/);
+  if (s3) h = 'https://' + s3[1] + '.s3.us-west-2.amazonaws.com/' + s3[2];
+  return /\.tiff?$/i.test(h) ? h : null;
+};
+const tileOf = it => (it.properties['grid:code'] || it.properties['s2:mgrs_tile'] || '').replace('MGRS-', '');
+let badColl = store.get('badColl', null);
+
+async function searchMonth(lon, lat, y, m, maxCloud) {
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const mm = String(m + 1).padStart(2, '0');
+  const body = {
+    collections: COLLS, limit: 40,
+    intersects: { type: 'Point', coordinates: [lon, lat] },
+    datetime: y + '-' + mm + '-01T00:00:00Z/' + y + '-' + mm + '-' + last + 'T23:59:59Z',
+    query: { 'eo:cloud_cover': { lte: maxCloud } },
+    sortby: [{ field: 'properties.eo:cloud_cover', direction: 'asc' }]
+  };
+  const r = await fetch(STAC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('Catalogue error ' + r.status);
+  const j = await r.json();
+  return (j.features || []).filter(f => hrefOf(f));
+}
+
+// one "period" = one month; holds ranked candidate scenes
+let periods = [], tile = null;
+function rank(list) {
+  // same-date duplicates across collections: keep both, prefer the collection that loads
+  return list.slice().sort((a, b) => {
+    const ta = tile && tileOf(a) === tile ? 0 : 1, tb = tile && tileOf(b) === tile ? 0 : 1;
+    if (ta !== tb) return ta - tb;
+    const ca = a.collection === badColl ? 1 : 0, cb = b.collection === badColl ? 1 : 0;
+    const dc = (a.properties['eo:cloud_cover'] || 0) - (b.properties['eo:cloud_cover'] || 0);
+    if (Math.abs(dc) > 0.5) return dc;
+    return ca - cb;
+  });
+}
+
+$('find').onclick = async () => {
+  if (!sel.length) return;
+  stopPlay();
+  const [lon, lat] = centerLL();
+  const maxCloud = +$('cloud').value;
+  $('find').disabled = true;
+  periods = sel.map(p => ({ y: p[0], m: p[1], cands: [], i: 0, state: 'wait' }));
+  tile = null;
+  $('out').hidden = false; renderRes();
+  let done = 0;
+  status('Searching 0 / ' + periods.length + ' months…');
+  // run a few at a time
+  const queue = periods.slice();
+  async function worker() {
+    while (queue.length) {
+      const p = queue.shift();
+      try { p.cands = await searchMonth(lon, lat, p.y, p.m, maxCloud); p.state = p.cands.length ? 'ok' : 'none'; }
+      catch (e) { p.state = 'err'; p.err = e.message; }
+      done++; status('Searching ' + done + ' / ' + periods.length + ' months…');
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  // choose the MGRS tile seen most often so every date lines up on the same grid
+  const count = {};
+  periods.forEach(p => p.cands.slice(0, 3).forEach(c => { const t = tileOf(c); count[t] = (count[t] || 0) + 1; }));
+  tile = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
+  periods.forEach(p => { p.cands = rank(p.cands); p.i = 0; });
+  $('find').disabled = false;
+  const ok = periods.filter(p => p.state === 'ok');
+  if (!ok.length) {
+    const err = periods.find(p => p.state === 'err');
+    status(err ? 'Could not reach the image catalogue – check your connection' : 'No clear images found – raise max cloud or pick other months', 4000);
+    renderRes(); return;
+  }
+  status('');
+  const e = epsgOf(ok[0].cands[0]);
+  if (e && e !== curEpsg) setView(e, lon, lat);
+  fillSelects();
+  renderRes();
+  mode === 'cmp' ? showCompare() : prepTimelapse();
+  document.getElementById('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const label = p => MON[p.m] + ' ' + p.y;
+const cur = p => p.cands[p.i];
+const fmtDate = it => { const d = new Date(it.properties.datetime); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+
+function renderRes() {
+  $('res').innerHTML = periods.map((p, k) => {
+    if (p.state === 'wait') return '<div class="it none"><b>' + label(p) + '</b><small>searching…</small><span></span></div>';
+    if (p.state !== 'ok') return '<div class="it none"><b>' + label(p) + '</b><small>' + (p.state === 'err' ? 'catalogue unreachable' : 'no image under the cloud limit') + '</small><span></span></div>';
+    const it = cur(p), cc = Math.round(it.properties['eo:cloud_cover'] || 0);
+    return '<div class="it"><b>' + label(p) + '</b><small>' + esc(fmtDate(it)) + ' · cloud ' + cc + '%<span class="cl"><i style="width:' + Math.min(100, cc) + '%"></i></span><br>tile ' + esc(tileOf(it)) + ' · ' + (p.i + 1) + ' of ' + p.cands.length + '</small>' +
+      '<button class="btn alt" data-k="' + k + '"' + (p.cands.length < 2 ? ' disabled' : '') + '>Other date</button></div>';
+  }).join('');
+}
+$('res').onclick = e => {
+  const b = e.target.closest('.alt'); if (!b) return;
+  const p = periods[+b.dataset.k]; p.i = (p.i + 1) % p.cands.length;
+  renderRes(); refresh();
+};
+
+// ---------- sources (with fallback if a bucket refuses the browser) ----------
+const srcCache = new Map();
+function sourceFor(p, onFail) {
+  const it = cur(p), url = hrefOf(it);
+  if (srcCache.has(url)) return srcCache.get(url);
+  const s = new ol.source.GeoTIFF({ sources: [{ url, nodata: 0 }], transition: 0, interpolate: true });
+  s.on('change', () => {
+    if (s.getState() === 'error') {
+      srcCache.delete(url);
+      if (it.collection && it.collection !== badColl) { badColl = it.collection; store.set('badColl', badColl); }
+      if (p.i + 1 < p.cands.length) { p.i++; renderRes(); onFail && onFail(); }
+      else status('Could not load imagery for ' + label(p), 4000);
+    }
+  });
+  srcCache.set(url, s);
+  if (srcCache.size > 30) srcCache.delete(srcCache.keys().next().value);
+  return s;
+}
+
+// ---------- compare (swipe) ----------
+let mode = 'cmp', swipe = 0.5;
+const okList = () => periods.filter(p => p.state === 'ok');
+function fillSelects() {
+  const ok = okList();
+  const opts = ok.map(p => '<option value="' + periods.indexOf(p) + '">' + label(p) + '</option>').join('');
+  $('selA').innerHTML = opts; $('selB').innerHTML = opts;
+  $('selA').value = periods.indexOf(ok[0]);
+  $('selB').value = periods.indexOf(ok[ok.length - 1]);
+}
+$('selA').onchange = $('selB').onchange = () => showCompare();
+
+function showCompare() {
+  const ok = okList(); if (!ok.length) return;
+  const pa = periods[+$('selA').value], pb = periods[+$('selB').value];
+  layA.setSource(sourceFor(pa, showCompare)); layB.setSource(sourceFor(pb, showCompare));
+  layA.setVisible(true); layB.setVisible(true);
+  layA.setZIndex(3); layB.setZIndex(2);
+  $('divider').style.display = 'block';
+  $('tagA').style.display = $('tagB').style.display = 'block';
+  $('tagA').textContent = '◀ ' + fmtDate(cur(pa));
+  $('tagB').textContent = fmtDate(cur(pb)) + ' ▶';
+  $('bigdate').style.display = 'none';
+  placeDivider();
+  map.render();
+}
+// WebGL scissor clips layer A to the left of the handle
+layA.on('prerender', e => {
+  if (mode !== 'cmp') return;
+  const gl = e.context, size = map.getSize();
+  const bl = ol.render.getRenderPixel(e, [0, size[1]]);
+  const tr = ol.render.getRenderPixel(e, [size[0] * swipe, 0]);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(bl[0], bl[1], Math.max(0, tr[0] - bl[0]), Math.max(0, tr[1] - bl[1]));
+});
+layA.on('postrender', e => { e.context.disable(e.context.SCISSOR_TEST); });
+
+function placeDivider() { $('divider').style.left = (swipe * 100) + '%'; }
+{
+  const d = $('divider'); let drag = false;
+  const move = e => { const r = $('mapwrap').getBoundingClientRect(); swipe = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); placeDivider(); map.render(); };
+  d.addEventListener('pointerdown', e => { drag = true; d.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
+  d.addEventListener('pointermove', e => { if (drag) move(e); });
+  d.addEventListener('pointerup', () => drag = false);
+  d.addEventListener('pointercancel', () => drag = false);
+  d.tabIndex = 0;
+  d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') swipe = Math.max(0, swipe - .05); else if (e.key === 'ArrowRight') swipe = Math.min(1, swipe + .05); else return; placeDivider(); map.render(); });
+}
+
+// ---------- time-lapse ----------
+let frame = 0, playing = false, playT = null, front = layB;
+function prepTimelapse() {
+  const ok = okList();
+  $('scrub').max = Math.max(0, ok.length - 1);
+  frame = Math.min(frame, ok.length - 1); if (frame < 0) frame = 0;
+  $('scrub').value = frame;
+  $('divider').style.display = 'none';
+  $('tagA').style.display = $('tagB').style.display = 'none';
+  layA.setZIndex(2); layB.setZIndex(3); front = layB;
+  layA.setVisible(true); layB.setVisible(true);
+  showFrame(frame, true);
+}
+function drawBar() {
+  const ok = okList();
+  $('tlBar').innerHTML = ok.map((_, i) => '<i class="' + (i === frame ? 'on' : i < frame ? 'ok' : '') + '"></i>').join('');
+}
+// loads the next frame underneath the current one, then swaps when tiles are drawn
+function showFrame(i, instant) {
+  const ok = okList(); if (!ok.length) return Promise.resolve();
+  frame = i; $('scrub').value = i; drawBar();
+  const p = ok[i];
+  const back = front === layB ? layA : layB;
+  back.setSource(sourceFor(p, () => showFrame(frame, true)));
+  if (instant) { back.setZIndex(3); front.setZIndex(2); front = back; front.getSource() && map.render(); }
+  status('Loading ' + label(p) + '…');
+  return new Promise(res => {
+    map.once('rendercomplete', () => {
+      if (!instant) { back.setZIndex(3); front.setZIndex(2); front = back; }
+      $('bigdate').style.display = 'block';
+      $('bigdate').textContent = fmtDate(cur(p));
+      status('');
+      res();
+    });
+    map.render();
+  });
+}
+async function loop() {
+  if (!playing) return;
+  const n = okList().length;
+  await showFrame((frame + 1) % n, false);
+  if (!playing) return;
+  playT = setTimeout(loop, +$('speed').value);
+}
+function stopPlay() { playing = false; clearTimeout(playT); $('play').textContent = '▶ Play'; }
+$('play').onclick = () => {
+  if (playing) { stopPlay(); return; }
+  if (okList().length < 2) { status('Find at least two months first', 2500); return; }
+  playing = true; $('play').textContent = '❚❚ Pause'; loop();
+};
+$('scrub').oninput = () => { stopPlay(); showFrame(+$('scrub').value, true); };
+
+// ---------- tabs ----------
+function setMode(m) {
+  mode = m;
+  $('tabCmp').setAttribute('aria-selected', m === 'cmp'); $('tabTl').setAttribute('aria-selected', m === 'tl');
+  $('cmpBox').hidden = m !== 'cmp'; $('tlBox').hidden = m !== 'tl';
+  stopPlay();
+  if (!okList().length) return;
+  m === 'cmp' ? showCompare() : prepTimelapse();
+}
+$('tabCmp').onclick = () => setMode('cmp');
+$('tabTl').onclick = () => setMode('tl');
+
+function refresh() { if (!okList().length) return; mode === 'cmp' ? showCompare() : showFrame(frame, true); }
+
+// ---------- start ----------
+const pos = store.get('pos', [55.2750, 25.1890, 15]);
+setView(zoneEpsg(pos[0], pos[1]), pos[0], pos[1], pos[2]);
+$('year').value = sel.length ? sel[sel.length - 1][0] : curY;
+renderMonths();
+}
+</script>
+</body>
+</html>
