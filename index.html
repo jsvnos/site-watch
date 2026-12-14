@@ -94,7 +94,6 @@ button{cursor:pointer;border:0;background:none}
     <button class="ib" id="sBack" aria-label="Search"><span class="ms">search</span></button>
     <input id="q" type="search" placeholder="Search a place or paste lat, lon" autocomplete="off" enterkeyhint="search" aria-label="Search a place">
     <button class="ib" id="sClear" aria-label="Clear" hidden><span class="ms">close</span></button>
-    <button class="ib" id="sLoc" aria-label="My location"><span class="ms">my_location</span></button>
     <div id="sug" role="listbox"></div>
   </div>
   <div id="dates"></div>
@@ -128,11 +127,16 @@ button{cursor:pointer;border:0;background:none}
 #zoom{position:fixed;right:12px;bottom:calc(178px + env(safe-area-inset-bottom));z-index:15;display:flex;flex-direction:column;gap:8px}
 .sfab{width:44px;height:44px;border-radius:12px;background:var(--sf-ch);color:var(--on-sf-v);box-shadow:var(--e2);display:grid;place-items:center}
 @media (max-height:520px){#zoom{display:none}}
+#sLoc{width:56px;height:56px;border-radius:16px;margin-top:4px}
+#sLoc.on{color:var(--pri)}
+.me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);position:relative}
+.me::before{content:"";position:absolute;left:50%;top:50%;width:var(--acc-px,40px);height:var(--acc-px,40px);transform:translate(-50%,-50%);border-radius:50%;background:rgba(26,115,232,.18);border:1px solid rgba(26,115,232,.4);pointer-events:none;max-width:400px;max-height:400px}
 </style>
 <div id="zoom">
   <button class="sfab" id="zIn" aria-label="Zoom in"><span class="ms">add</span></button>
   <button class="sfab" id="zOut" aria-label="Zoom out"><span class="ms">remove</span></button>
   <button class="sfab" id="layersBtn" aria-label="Reference map"><span class="ms">layers</span></button>
+  <button class="sfab" id="sLoc" aria-label="Go to my location"><span class="ms">location_searching</span></button>
 </div>
 
 <style>
@@ -384,7 +388,10 @@ pinEl.innerHTML = '<span class="ms f" style="font-size:40px;color:#e8492b;text-s
 const pin = new ol.Overlay({ element: pinEl, positioning: 'bottom-center', stopEvent: false });
 const map = new ol.Map({ target: 'map', layers: [osm, sat, s2B, s2A, wbB, wbA], overlays: [pin],
   controls: ol.control.defaults.defaults({ zoom: false, rotate: false, attributionOptions: { collapsible: true, collapsed: true } }) });
-let curProj = null, pinLL = null;
+const meEl = document.createElement('div'); meEl.className = 'me';
+const me = new ol.Overlay({ element: meEl, positioning: 'center-center', stopEvent: false });
+map.addOverlay(me);
+let curProj = null, pinLL = null, meLL = null, meAcc = 0;
 
 function setView(proj, lon, lat, mpp) {
   const old = map.getView();
@@ -396,6 +403,8 @@ function setView(proj, lon, lat, mpp) {
   map.setView(new ol.View({ projection: proj, center: ol.proj.fromLonLat([lon, lat], proj), resolution: res,
     maxResolution: proj === 'EPSG:3857' ? 40000 : 4000, minResolution: proj === 'EPSG:3857' ? 0.15 : 0.6, constrainResolution: false }));
   if (pinLL) pin.setPosition(ol.proj.fromLonLat(pinLL, proj));
+  drawMe();
+  map.getView().on('change:resolution', drawMe);
 }
 const centerLL = () => ol.proj.toLonLat(map.getView().getCenter(), curProj);
 function setPin(lon, lat) { pinLL = [lon, lat]; pin.setPosition(ol.proj.fromLonLat(pinLL, curProj)); store.set('pin', pinLL); updLinks(); }
@@ -511,12 +520,35 @@ sug.onclick = e => { const b = e.target.closest('[data-i]'); if (b) pickPlace(su
 $('sBack').onclick = () => { if (sug.classList.contains('on')) { q.blur(); closeSug(); } else q.focus(); };
 $('sClear').onclick = () => { q.value = ''; q.focus(); onType(); };
 document.addEventListener('pointerdown', e => { if (!$('sbar').contains(e.target)) closeSug(); });
-$('sLoc').onclick = () => {
-  if (!navigator.geolocation) { snack('Location is not available in this browser', 2500); return; }
+// --- my location: live blue dot, button centres on you and searches there ---
+function drawMe() {
+  if (!meLL || !curProj) { me.setPosition(undefined); return; }
+  me.setPosition(ol.proj.fromLonLat(meLL, curProj));
+  const res = map.getView().getResolution() || 1, mpp = curProj === 'EPSG:3857' ? res * Math.cos(meLL[1] * Math.PI / 180) : res;
+  meEl.style.setProperty('--acc-px', Math.max(20, Math.min(400, 2 * meAcc / mpp)) + 'px');
+}
+let watchId = null;
+function watchMe() {
+  if (watchId != null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(p => {
+    meLL = [p.coords.longitude, p.coords.latitude]; meAcc = p.coords.accuracy || 0;
+    $('sLoc').classList.add('on'); $('sLoc').firstChild.textContent = 'my_location'; drawMe();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+}
+function locErr(err) {
+  if (err && err.code === 1) snack('Location is blocked. In Chrome: ⋮ › Settings › Site settings › Location, then allow this site.', 7000);
+  else snack('Could not get your location – check that location is on', 3500);
+}
+function goMe(quiet) {
+  if (!navigator.geolocation) { if (!quiet) snack('Location is not available in this browser', 2500); return; }
+  if (meLL && !quiet) { pickPlace({ name: 'My location', sub: '', lat: meLL[1], lon: meLL[0], coord: true }); return; }
   prog(1);
-  navigator.geolocation.getCurrentPosition(p => { prog(-1); pickPlace({ name: 'My location', sub: '', lat: p.coords.latitude, lon: p.coords.longitude, coord: true }); },
-    () => { prog(-1); snack('Could not get your location', 2500); }, { enableHighAccuracy: true, timeout: 10000 });
-};
+  navigator.geolocation.getCurrentPosition(p => {
+    prog(-1); meLL = [p.coords.longitude, p.coords.latitude]; meAcc = p.coords.accuracy || 0; watchMe();
+    pickPlace({ name: 'My location', sub: '', lat: meLL[1], lon: meLL[0], coord: true });
+  }, err => { prog(-1); if (!quiet) locErr(err); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+}
+$('sLoc').onclick = () => goMe(false);
 
 // --- sheets ---
 function openSheet(id) { $('scrim').classList.add('on'); $(id).classList.add('on'); }
@@ -949,7 +981,12 @@ setView(src === 'wb' ? 'EPSG:3857' : zoneEpsg(pinLL[0], pinLL[1]), pos[0], pos[1
 setPin(pinLL[0], pinLL[1]);
 $('year').value = sel.length ? sel[sel.length - 1][0] : curY;
 renderMonths(); applySrc(); applyTone(); applyBm(); renderRes(); placeSwipe();
-find();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (mode === 'cmp') placeSwipe(); });
+const firstRun = !store.get('seen', false); store.set('seen', true);
+if (firstRun && navigator.geolocation) goMe(true); else find();
+if (navigator.permissions && navigator.permissions.query) {
+  navigator.permissions.query({ name: 'geolocation' }).then(st => { if (st.state === 'granted') watchMe(); }).catch(() => {});
+}
 }
 </script>
 </body>
